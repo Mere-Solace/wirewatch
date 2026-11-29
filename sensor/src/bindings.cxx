@@ -14,6 +14,8 @@ PYBIND11_MODULE(_wirewatch, m) {
 
     m.def("list_devices", &wirewatch::listDevices);
 
+    m.def("default_device", &wirewatch::defaultDevice);
+
     m.def("capture_packets", py::overload_cast<const std::string, int, int>
         (&wirewatch::capturePackets));
 }
