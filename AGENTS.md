@@ -11,6 +11,7 @@ Most wasted work on this team comes from building something that already exists 
 1. Run `git fetch --all`, then `git branch -r` and `gh pr list`. Read any branch or PR whose name or files overlap your task.
 2. Search for an existing type or helper before writing one: `git grep -n "class <Name>\|TypedDict"` across `dev` and the open branches.
 3. If your task overlaps someone else's branch, PR, or team area (table below), **stop and tell the user** instead of writing a parallel version.
+4. Read `docs/design/decisions.md`. If your task goes against a decision there, **stop and tell the user**. Do not reopen it in a feature PR.
 
 ## Rules files
 

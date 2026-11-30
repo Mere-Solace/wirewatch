@@ -7,6 +7,7 @@ Design docs for the Wirewatch system.
 
 ## Docs
 
+- [Decisions](decisions.md): settled implementation choices; change the doc before the code
 - [Record types](records.md): the records passed between the sensor, analysis and dashboard, and how C++ and Python keep them in sync
 
 ## External libraries
