@@ -15,12 +15,15 @@ endif()
 target_sources(sensor
   PRIVATE
 		main.cxx
+		options.cxx
+		stop_signal.cxx
 )
 
 target_link_libraries(sensor 
 	PRIVATE
 		capture
 		fmt::fmt
+		Threads::Threads
 )
 
 if(WIN32)

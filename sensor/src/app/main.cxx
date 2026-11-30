@@ -1,13 +1,21 @@
-#include <cstdlib>
+#include <atomic>
+#include <cstddef>
 #include <iostream>
-#include <pcapplusplus/PcapLiveDeviceList.h>
-// =========================================
-// This implementation uses Pcap++.
-// Please refer to 
-// https://pcapplusplus.github.io/api-docs/v26.07/
-// ========================================= 
+#include <optional>
+#include <span>
+#include <string_view>
+#include <variant>
+#include <vector>
 
-#include <capture.hxx>
+#include <pcapplusplus/RawPacket.h>
+
+#include <live_capture.hxx>
+#include <packet_writer.hxx>
+#include <pcap_replay.hxx>
+#include <source.hxx>
+
+#include "options.hxx"
+#include "stop_signal.hxx"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -16,40 +24,69 @@
 // Npcap installs to System32\Npcap, which isn't on the DLL search path
 // unless it was installed in WinPcap-compatible mode.
 static bool loadNpcap() {
-  char dir[MAX_PATH];
-  UINT len = GetSystemDirectoryA(dir, MAX_PATH);
-  if (len == 0 || len >= MAX_PATH) {
-    return false;
-  }
-  strcat_s(dir, "\\Npcap");
-  SetDllDirectoryA(dir);
-  return LoadLibraryA("wpcap.dll") != nullptr;
+	char dir[MAX_PATH];
+	const UINT len = GetSystemDirectoryA(dir, MAX_PATH);
+	if (len == 0 || len >= MAX_PATH) {
+		return false;
+	}
+	strcat_s(dir, "\\Npcap");
+	SetDllDirectoryA(dir);
+	return LoadLibraryA("wpcap.dll") != nullptr;
 }
 #endif
 
-// Command Line arguments: 
-// $ sensor <device_name> <max_packets> <timeout_milliseconds>
-//  
+namespace {
+
+	constexpr int EXIT_RUNTIME_ERROR = 1;
+	constexpr int EXIT_USAGE_ERROR = 2;
+
+	void writeToStdout(pcpp::RawPacket &raw) {
+		wirewatch::writePacket(raw, std::cout);
+	}
+
+	int exitCode(const std::optional<wirewatch::CaptureError> &error) {
+		if (!error) {
+			return 0;
+		}
+		std::cerr << "sensor: " << error->message << '\n';
+		return EXIT_RUNTIME_ERROR;
+	}
+
+} // namespace
+
 int main(int argc, char *argv[]) {
-  #ifdef _WIN32
-  if (!loadNpcap()) {
-    std::cerr << "Npcap not found. Install it from https://npcap.com\n";
-    return 1;
-  }
-  #endif
+	const std::span<char *> argSpan{argv, static_cast<std::size_t>(argc)};
+	const std::vector<std::string_view> args(argSpan.begin() + 1, argSpan.end());
 
-  if (argc < 4) { // for now, need 
-    return 1;
-  }
+	// parse arguments and handle malformed input
+	const wirewatch::ParseResult parsed = wirewatch::parseOptions(args);
+	if (std::holds_alternative<wirewatch::HelpRequested>(parsed)) {
+		std::cerr << wirewatch::usage();
+		return 0;
+	}
+	if (const auto *error = std::get_if<wirewatch::UsageError>(&parsed)) {
+		std::cerr << "sensor: " << error->message << "\n\n" << wirewatch::usage();
+		return EXIT_USAGE_ERROR;
+	}
+	const auto &options = std::get<wirewatch::SensorOptions>(parsed);
 
-  std::string devName = argv[1];
-  int maxPackets = atoi(argv[2]);
-  int timeoutSeconds = atoi(argv[3]);
+#ifdef _WIN32
+	if (!loadNpcap()) {
+		std::cerr << "sensor: Npcap not found. The sensor needs it for live capture and for reading pcap files. Install it from https://npcap.com\n";
+		return EXIT_RUNTIME_ERROR;
+	}
+#endif
 
+	// allow for termination/interruption 
+	const std::atomic<bool> &stop = wirewatch::installStopHandlers();
 
-  std::cerr << "blocking capture has begun." << std::endl;
+	// if call requested a live capture, begin the capture loop
+	if (const auto *live = std::get_if<wirewatch::LiveSource>(&options.source)) {
+		wirewatch::stopOnStdinClose();
+		return exitCode(wirewatch::captureLive(live->interfaceName, writeToStdout, stop));
+	}
 
-  wirewatch::capturePackets(devName, maxPackets, timeoutSeconds);
-
-  return 0;
+	// else, replay from a .pcap
+	const auto &replay = std::get<wirewatch::ReplaySource>(options.source);
+	return exitCode(wirewatch::replayPcap(replay.path, writeToStdout, stop));
 }

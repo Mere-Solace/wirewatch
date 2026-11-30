@@ -4,7 +4,8 @@
 # ///
 """Build wirewatch, give the sensor capture permission, and run the frontend.
 
-Usage (from anywhere in the repo):  uv run scripts/dev.py
+Usage (from anywhere in the repo):  uv run scripts/dev.py [main.py arguments]
+For example:  uv run scripts/dev.py --read testdata/tcp_handshake.pcap
 """
 
 import os
@@ -49,15 +50,11 @@ def build() -> None:
 
 
 def find_sensor() -> Path:
-	if sys.platform == "win32":
-		sensor = REPO / "sensor" / "build" / "bin" / "Debug" / "sensor.exe"
-		if not sensor.is_file():
-			fail(f"sensor executable not found: {sensor}")
-		return sensor.resolve()
-
-	candidates = list((REPO / "build").glob(f"*/bin/sensor"))
+	# MSVC adds a configuration folder (bin/Release) that other generators don't
+	name = "sensor.exe" if sys.platform == "win32" else "sensor"
+	candidates = [path for path in (REPO / "build").glob(f"*/bin/**/{name}") if path.is_file()]
 	if not candidates:
-		fail(f"no sensor under build/*/bin after building")
+		fail(f"no {name} under build/*/bin after building")
 	# several wheel-tag dirs can exist (e.g. after a Python upgrade); take the newest
 	return max(candidates, key=lambda p: p.stat().st_mtime)
 
@@ -104,8 +101,15 @@ def main() -> None:
 	env = project_env()
 	env["WIREWATCH_SENSOR"] = str(sensor)
 
-	result = subprocess.run(["uv", "run", "--no-sync", str(FRONTEND)], cwd=REPO, env=env)
-	sys.exit(result.returncode)
+	# run from the caller's directory so relative paths like --read FILE resolve where they were typed
+	command = ["uv", "run", "--project", str(REPO), "--no-sync", str(FRONTEND), *sys.argv[1:]]
+	with subprocess.Popen(command, env=env) as proc:
+		try:
+			returncode = proc.wait()
+		except KeyboardInterrupt:
+			# Ctrl+C reaches the whole process group, so the app is already shutting down; wait for it
+			returncode = proc.wait()
+	sys.exit(returncode)
 
 
 if __name__ == "__main__":

@@ -29,6 +29,7 @@ find_package(nlohmann_json
 	CONFIG 
 	REQUIRED
 )
+find_package(Threads REQUIRED)
 
 # 
 set(CMAKE_POSITION_INDEPENDENT_CODE ON) 

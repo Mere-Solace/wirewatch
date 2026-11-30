@@ -119,11 +119,14 @@ cmake --preset default            # Windows: cmake --preset windows
 cmake --build build               # Windows: cmake --build --preset windows
 ```
 
-Then run it with the interface to capture on, the maximum number of packets, and a timeout:
+Then capture live until stdin closes or Ctrl+C, or replay a pcap file and exit:
 
 ```sh
-./build/bin/sensor <iface> <max_packets> <timeout>
+./build/bin/sensor --interface <iface>
+./build/bin/sensor --read ../testdata/tcp_handshake.pcap
 ```
+
+To replay a pcap through the whole app: `uv run scripts/dev.py --read testdata/tcp_handshake.pcap`.
 
 > **Linux:** a plain CMake build runs `sudo setcap` on the sensor after linking, so it may ask for your password. If that fails, or you configured with `-DWIREWATCH_SETCAP=OFF`, grant it yourself after every build: `sudo setcap cap_net_raw,cap_net_admin=eip build/bin/sensor`.
 
