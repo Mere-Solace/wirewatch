@@ -1,8 +1,13 @@
 from scapy.all import IP, TCP, UDP, wrpcap, rdpcap
 import random
 import os
+import argparse
 
-pcap_input = input("Enter a .pcap filename to load (or press Enter to generate synthetic traffic): ").strip()
+myparser = argparse.ArgumentParser()
+myparser.add_argument("--pcap", default = None)
+args = myparser.parse_args()
+
+pcap_input = args.pcap
 
 if pcap_input:
     if os.path.exists(pcap_input):
