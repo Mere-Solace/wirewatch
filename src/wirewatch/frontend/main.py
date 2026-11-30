@@ -4,7 +4,7 @@ import argparse
 import sys
 from collections.abc import Callable
 
-from wirewatch.backend import Packet, capture_packets, list_devices
+from wirewatch.backend import Packet, capture_packets, default_device, list_devices
 from wirewatch.frontend import server
 from wirewatch.records import Alert
 
@@ -23,10 +23,9 @@ def main() -> None:
 	names = [name for name, _ in list_devices()]
 	if not names:
 		sys.exit("No capture interfaces found. On Windows install Npcap; elsewhere check capture permission (see README).")
-	# On macOS the first interface listed is usually an idle one like ap1, so default to en0 (Wi-Fi).
-	# Picking the interface that has an IP address would be better once list_devices returns addresses.
-	default = "en0" if sys.platform == "darwin" and "en0" in names else names[0]
-	interface: str = args.interface or default
+	# The first interface listed is usually idle (WAN Miniport on Windows, ap1 on macOS),
+	# so default to the one with an address and a gateway.
+	interface: str = args.interface or default_device() or names[0]
 	if interface not in names:
 		sys.exit(f"No interface named {interface!r}. Pick one of: {', '.join(names)}")
 

@@ -12,9 +12,8 @@
 #include <pcapplusplus/TcpLayer.h>
 #include <nlohmann/json.hpp>
 
-#include <capture.hxx>
 #include <string>
-
+#include "capture.hxx"
 
 namespace wirewatch {
 
@@ -26,6 +25,20 @@ namespace wirewatch {
 		}
 
 		return devices;
+	}
+
+	// Windows lists idle adapters (WAN Miniport, Wi-Fi Direct) first, so the first device
+	// is rarely the one carrying traffic. An adapter with both an address and a gateway is.
+	std::optional<std::string> defaultDevice() {
+		for (const auto *dev: pcpp::PcapLiveDeviceList::getInstance().getPcapLiveDevicesList()) {
+			if (dev->getLoopback()) {
+				continue;
+			}
+			if (dev->getIPv4Address() != pcpp::IPv4Address::Zero && dev->getDefaultGateway() != pcpp::IPv4Address::Zero) {
+				return dev->getName();
+			}
+		}
+		return std::nullopt;
 	}
 
 	bool capturePackets(pcpp::PcapLiveDevice* dev, const int maxPackets, const int timeoutSeconds) {

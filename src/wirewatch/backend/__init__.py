@@ -8,9 +8,9 @@ from importlib import resources
 from pathlib import Path
 from typing import TypedDict, cast
 
-from ._wirewatch import list_devices
+from ._wirewatch import default_device, list_devices
 
-__all__ = ["list_devices", "capture_packets"]
+__all__ = ["default_device", "list_devices", "capture_packets"]
 
 def _sensor_path() -> Path:
 	override = os.environ.get("WIREWATCH_SENSOR")
