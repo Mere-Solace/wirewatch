@@ -1,8 +1,11 @@
 """Entry point: start the dashboard, run the sensor, and pass every record to the analysis modules."""
 
 import argparse
+import contextlib
 import sys
+import time
 from collections.abc import Callable
+from pathlib import Path
 
 from wirewatch.backend import Packet, capture_packets, default_device, list_devices
 from wirewatch.frontend import server
@@ -11,34 +14,53 @@ from wirewatch.records import Alert
 # Every packet goes to each detector's process method. Empty for now: the port scan rule
 # needs dst_port and flags, and the sensor doesn't send those yet.
 DETECTORS: list[Callable[[Packet], list[Alert]]] = []
-NO_PACKET_LIMIT = 2**31 - 1
 
 
-def main() -> None:
-	parser = argparse.ArgumentParser(description="Wirewatch network health monitor.")
-	_ = parser.add_argument("-i", "--interface", help="interface to capture on (default: the first one listed)")
-	_ = parser.add_argument("--port", type=int, help="dashboard port on 127.0.0.1 (default: 8000, or a free port if 8000 is taken)")
-	args = parser.parse_args()
-
+def pick_interface(requested: str | None) -> str:
 	names = [name for name, _ in list_devices()]
 	if not names:
 		sys.exit("No capture interfaces found. On Windows install Npcap; elsewhere check capture permission (see README).")
 	# The first interface listed is usually idle (WAN Miniport on Windows, ap1 on macOS),
 	# so default to the one with an address and a gateway.
-	interface: str = args.interface or default_device() or names[0]
+	interface = requested or default_device() or names[0]
 	if interface not in names:
 		sys.exit(f"No interface named {interface!r}. Pick one of: {', '.join(names)}")
+	return interface
+
+
+def main() -> None:
+	parser = argparse.ArgumentParser(description="Wirewatch network health monitor.")
+	source = parser.add_mutually_exclusive_group()
+	_ = source.add_argument("-i", "--interface", help="interface to capture on (default: the one with an address and a gateway)")
+	_ = source.add_argument("--read", type=Path, metavar="PCAP", help="replay a pcap or pcapng file instead of capturing live")
+	_ = parser.add_argument("--port", type=int, help="dashboard port on 127.0.0.1 (default: 8000, or a free port if 8000 is taken)")
+	args = parser.parse_args()
+	pcap: Path | None = args.read
+
+	if pcap is not None:
+		if not pcap.is_file():
+			sys.exit(f"No pcap file at {pcap}. Check the path passed to --read.")
+		packets = capture_packets(pcap=pcap)
+		source_label = f"Replaying {pcap}"
+	else:
+		interface = pick_interface(args.interface)
+		packets = capture_packets(interface=interface)
+		source_label = f"Capturing on {interface}"
 
 	dashboard = server.serve(args.port)
-	print(f"Capturing on {interface}. Dashboard: http://127.0.0.1:{dashboard.server_port} (Ctrl+C to stop)", flush=True)
+	print(f"{source_label}. Dashboard: http://127.0.0.1:{dashboard.server_port} (Ctrl+C to stop)", flush=True)
 
 	try:
-		# A timeout of 0 means no timeout. The sensor stops once it hits the packet limit, so pass the largest C int.
-		for packet in capture_packets(interface, NO_PACKET_LIMIT, 0):
-			server.add_packet(packet)
-			for detect in DETECTORS:
-				for alert in detect(packet):
-					server.add_alert(alert)
+		with contextlib.closing(packets):
+			for packet in packets:
+				server.add_packet(packet)
+				for detect in DETECTORS:
+					for alert in detect(packet):
+						server.add_alert(alert)
+		if pcap is not None:
+			print("Replay finished.", flush=True)
+			while True:
+				time.sleep(1)
 	except KeyboardInterrupt:
 		pass
 	finally:
