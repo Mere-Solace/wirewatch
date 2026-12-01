@@ -171,14 +171,28 @@ def test_later_answer_renames_the_address() -> None:
 
 
 @pytest.mark.usefixtures("no_throttle")
-def test_smallest_conversation_is_dropped_when_full(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_least_recently_updated_conversation_is_dropped_when_full(monkeypatch: pytest.MonkeyPatch) -> None:
 	monkeypatch.setattr(conversations, "MAX_CONVERSATIONS", 2)
 	flows: list[WireRecord] = [
 		make_flow(dst_ip="203.0.113.1", orig_bytes=100, resp_bytes=0),
-		make_flow(dst_ip="203.0.113.2", orig_bytes=10, resp_bytes=0),
-		make_flow(dst_ip="203.0.113.3", orig_bytes=50, resp_bytes=0),
+		make_flow(dst_ip="203.0.113.2", orig_bytes=5000, resp_bytes=0),
+		make_flow(dst_ip="203.0.113.1", orig_bytes=100, resp_bytes=0),
+		make_flow(dst_ip="203.0.113.3", orig_bytes=10, resp_bytes=0),
 	]
+	# .2 has the most bytes but was updated longest ago
 	assert names(final(flows)) == ["203.0.113.1", "203.0.113.3"]
+
+
+@pytest.mark.usefixtures("no_throttle")
+def test_new_conversations_are_kept_when_full(monkeypatch: pytest.MonkeyPatch) -> None:
+	monkeypatch.setattr(conversations, "MAX_CONVERSATIONS", 2)
+	flows: list[WireRecord] = [
+		make_flow(dst_ip="203.0.113.1", orig_bytes=5000, resp_bytes=0),
+		make_flow(dst_ip="203.0.113.2", orig_bytes=5000, resp_bytes=0),
+		make_flow(dst_ip="203.0.113.3", orig_bytes=10, resp_bytes=0),
+		make_flow(dst_ip="203.0.113.4", orig_bytes=10, resp_bytes=0),
+	]
+	assert sorted(names(final(flows))) == ["203.0.113.3", "203.0.113.4"]
 
 
 # ---- when results are returned ----
@@ -245,6 +259,22 @@ def test_record_far_ahead_does_not_freeze_returns() -> None:
 	assert tracker.process(make_flow(ts_end=100.0)) != []
 	assert tracker.process(make_stats(ts=100_000.0)) == []
 	assert tracker.process(make_flow(ts_end=101.5)) != []
+
+
+def test_flush_returns_a_held_back_change() -> None:
+	tracker = ConversationTracker()
+	assert tracker.process(make_flow(ts_end=100.0)) != []
+	assert tracker.process(make_flow(ts_end=100.5)) == []
+	(conversation,) = tracker.flush()
+	flow = make_flow()
+	assert conversation["bytes"] == 2 * (flow["orig_bytes"] + flow["resp_bytes"])
+
+
+def test_flush_returns_nothing_when_nothing_is_held_back() -> None:
+	assert ConversationTracker().flush() == []
+	tracker = ConversationTracker()
+	assert tracker.process(make_flow(ts_end=100.0)) != []
+	assert tracker.flush() == []
 
 
 def test_returned_records_are_copies() -> None:

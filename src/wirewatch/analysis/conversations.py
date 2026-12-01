@@ -11,11 +11,14 @@ The clock is the newest record time seen. A record more than CLOCK_STEP_SECONDS 
 back, or an earlier record was far ahead, so the clock restarts from that record.
 process returns the top conversations by bytes when a flow has changed the totals and at least EMIT_INTERVAL_SECONDS
 of record time have passed since the last return; otherwise it returns an empty list. A change that is held back is
-returned by the next record of any type that moves the clock far enough. Returned records are copies, so later records
-never change them.
+returned by the next record of any type that moves the clock far enough, or by flush() when the stream ends. Returned
+records are copies, so later records never change them.
 
-Once MAX_CONVERSATIONS are held, a new conversation drops the one with the fewest bytes, which is often the newest. A
-remote seen only in many small flows can be dropped and restarted at zero, so its bytes are undercounted.
+Once MAX_CONVERSATIONS are held, a new conversation drops the one updated longest ago. A conversation dropped this way
+starts again at zero if its remote comes back.
+
+Names are shared by every device: one device's lookup names another device's flow to the same address, and for an
+address several sites share, such as a CDN's, the latest answer wins even when it named a different site.
 """
 
 import ipaddress
@@ -27,7 +30,7 @@ from wirewatch.records import Conversation, Dns, Flow, Proto, WireRecord
 EMIT_INTERVAL_SECONDS = 1.0
 TOP_CONVERSATIONS = 20  # starting guess: about what one dashboard panel can show
 MAX_NAMES = 10_000  # starting guess: bounds the address-to-name map; the oldest entry is dropped first
-MAX_CONVERSATIONS = 1_000  # starting guess: bounds the totals; the smallest by bytes is dropped first (see docstring)
+MAX_CONVERSATIONS = 1_000  # starting guess: bounds the totals; the one updated longest ago is dropped first
 # starting guess: longer than the flow idle and DNS timeouts, so a record that arrives late is not taken for a step
 CLOCK_STEP_SECONDS = 600.0
 _LIMITED_BROADCAST = ipaddress.IPv4Address("255.255.255.255")
@@ -95,7 +98,7 @@ class ConversationTracker:
 
 	def __init__(self) -> None:
 		self._names: dict[str, str] = {}  # canonical address -> queried name; insertion order is age
-		self._totals: dict[_Key, Conversation] = {}
+		self._totals: dict[_Key, Conversation] = {}  # insertion order is update order
 		self._changed: bool = False  # a flow changed the totals since the last return
 		self._now: float | None = None  # latest record time seen; moves back only on a clock step (CLOCK_STEP_SECONDS)
 		self._last_emit: float | None = None
@@ -134,24 +137,36 @@ class ConversationTracker:
 		name = self._names.get(remote, remote)
 		key: _Key = (device, name, flow["proto"])
 
-		conversation = self._totals.get(key)
+		# pop and re-insert, so the first entry is always the one updated longest ago
+		conversation = self._totals.pop(key, None)
 		if conversation is None:
 			if len(self._totals) >= MAX_CONVERSATIONS:
-				smallest = min(self._totals, key=lambda k: self._totals[k]["bytes"])
-				del self._totals[smallest]
+				del self._totals[next(iter(self._totals))]
 			conversation = _empty_conversation(device, name, flow["proto"])
-			self._totals[key] = conversation
+		self._totals[key] = conversation
 
 		conversation["bytes"] += flow["orig_bytes"] + flow["resp_bytes"]
 		conversation["packets"] += flow["orig_packets"] + flow["resp_packets"]
 		self._changed = True
+
+	def flush(self) -> list[Conversation]:
+		"""The top conversations if a change is still held back, else an empty list. Call once when the stream ends.
+
+		A deliberate exception to the one-public-method rule in docs/design/decisions.md (PR #47): without it, the last
+		totals of a stream that ends inside EMIT_INTERVAL_SECONDS are never returned.
+		"""
+		if not self._changed:
+			return []
+		return self._publish()
 
 	def _emit(self) -> list[Conversation]:
 		if not self._changed or self._now is None:
 			return []
 		if self._last_emit is not None and self._now - self._last_emit < EMIT_INTERVAL_SECONDS:
 			return []
+		return self._publish()
 
+	def _publish(self) -> list[Conversation]:
 		self._changed = False
 		self._last_emit = self._now
 		top = sorted(self._totals.values(), key=lambda c: c["bytes"], reverse=True)[:TOP_CONVERSATIONS]
