@@ -23,6 +23,7 @@ wirewatch = "wirewatch:main"
 minimum-version = "build-system.requires"
 cmake.source-dir = "sensor"
 cmake.define.WIREWATCH_SETCAP = "OFF"
+cmake.define.WIREWATCH_TESTS = "OFF"
 build-dir = "build/{wheel_tag}"
 
 [dependency-groups]

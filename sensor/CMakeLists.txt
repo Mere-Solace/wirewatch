@@ -31,6 +31,14 @@ find_package(nlohmann_json
 )
 find_package(Threads REQUIRED)
 
+option(WIREWATCH_TESTS "Build the doctest suite (sensor_tests)" ON)
+if(WIREWATCH_TESTS)
+	find_package(doctest
+		CONFIG
+		REQUIRED
+	)
+endif()
+
 # 
 set(CMAKE_POSITION_INDEPENDENT_CODE ON) 
 
@@ -38,6 +46,10 @@ add_subdirectory(src/core)
 add_subdirectory(src/capture)
 add_subdirectory(src/app)
 
+if(WIREWATCH_TESTS)
+	enable_testing()
+	add_subdirectory(tests)
+endif()
 
 find_package(Python COMPONENTS Interpreter Development.Module REQUIRED)
 
