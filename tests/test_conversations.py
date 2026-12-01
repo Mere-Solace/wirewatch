@@ -1,7 +1,7 @@
 """ConversationTracker: names from DNS, which end is the device, summing flows, and when results are returned."""
 
 import pytest
-from records import make_arp, make_dns, make_flow, make_packet, make_stats  # pyright: ignore[reportImplicitRelativeImport] -- pytest puts tests/ on sys.path; tests/ is not a package
+from builders import make_arp, make_dns, make_flow, make_packet, make_stats  # pyright: ignore[reportImplicitRelativeImport] -- pytest puts tests/ on sys.path; tests/ is not a package
 
 from wirewatch.analysis import conversations
 from wirewatch.analysis.conversations import ConversationTracker
