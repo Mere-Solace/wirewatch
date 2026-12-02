@@ -38,8 +38,7 @@ if(WIREWATCH_TESTS)
 		REQUIRED
 	)
 endif()
-
-# 
+ 
 set(CMAKE_POSITION_INDEPENDENT_CODE ON) 
 
 add_subdirectory(src/core)
