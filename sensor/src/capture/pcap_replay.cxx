@@ -28,11 +28,6 @@ namespace wirewatch {
 				+ "': it is not a pcap or pcapng file, or it can't be opened. Check that the file is a capture and is readable."};
 		}
 
-		if (!reader->setFilter(std::string{CAPTURE_FILTER})) {
-			return CaptureError{"Cannot apply the capture filter to '" + path.string()
-				+ "': libpcap rejected it (see the message above). This is a sensor bug; report it with that message."};
-		}
-
 		pcpp::RawPacket raw;
 		while (!stop.load() && reader->getNextPacket(raw)) {
 			onPacket(raw);

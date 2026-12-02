@@ -54,11 +54,6 @@ namespace wirewatch {
 		}
 		const OpenDevice session{*dev};
 
-		if (!dev->setFilter(std::string{CAPTURE_FILTER})) {
-			return CaptureError{"Cannot apply the capture filter on '" + interfaceName
-				+ "': libpcap rejected it (see the message above). This is a sensor bug; report it with that message."};
-		}
-
 		const bool started = dev->startCapture(
 			[&onPacket](pcpp::RawPacket *raw, pcpp::PcapLiveDevice *, void *) {
 				if (raw != nullptr) {
