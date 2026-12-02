@@ -9,12 +9,14 @@ target_link_libraries(core
 
 target_sources(core
 	PRIVATE 
+		arp.cxx
 		packet.cxx
 		packet_decode.cxx
 		
 	PUBLIC
 	FILE_SET HEADERS
 		FILES
+			arp.hxx
 			packet.hxx
 			packet_decode.hxx
 			timestamp.hxx
