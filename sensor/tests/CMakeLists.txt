@@ -5,6 +5,7 @@ target_sources(sensor_tests
 		frames.cxx
 		test_arp.cxx
 		test_arp_decode.cxx
+		test_dns.cxx
 		test_main.cxx
 		test_packet.cxx
 		test_packet_decode.cxx

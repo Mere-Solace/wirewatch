@@ -11,6 +11,7 @@ target_sources(core
 	PRIVATE 
 		arp.cxx
 		arp_decode.cxx
+		dns.cxx
 		packet.cxx
 		packet_decode.cxx
 		
@@ -19,6 +20,7 @@ target_sources(core
 		FILES
 			arp.hxx
 			arp_decode.hxx
+			dns.hxx
 			packet.hxx
 			packet_decode.hxx
 			timestamp.hxx
