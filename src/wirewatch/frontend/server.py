@@ -19,14 +19,19 @@ RECENT = 500  # packets and alerts kept for the page; older ones drop off
 
 _lock = threading.Lock()
 _packets: "deque[Packet]" = deque(maxlen=RECENT)
+# every packet passed to add_packet, including those dropped from _packets. That is every packet the sensor captured
+# until sampling starts (docs/design/decisions.md); then the true count comes from stats records.
+_packet_total = 0
 _alerts: deque[Alert] = deque(maxlen=RECENT)
 _health: Health | None = None
 _conversations: list[Conversation] = []
 
 
 def add_packet(packet: "Packet") -> None:
+	global _packet_total
 	with _lock:
 		_packets.append(packet)
+		_packet_total += 1
 
 
 def add_alert(alert: Alert) -> None:
@@ -53,6 +58,7 @@ def _state() -> bytes:
 			"alerts": list(_alerts),
 			"conversations": _conversations,
 			"packets": list(_packets),
+			"packet_total": _packet_total,
 		}
 	return json.dumps(state).encode()
 
