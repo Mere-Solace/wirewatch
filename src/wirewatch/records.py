@@ -7,6 +7,8 @@ A field that does not apply is present and None, never missing.
 
 from typing import Literal, TypedDict
 
+from pydantic import ConfigDict, with_config
+
 SCHEMA_VERSION = 1
 
 Proto = Literal["tcp", "udp", "icmp", "icmpv6", "other"]
@@ -19,7 +21,12 @@ SegmentStatus = Literal["ok", "degraded", "bad"]
 
 # ---- wire records: sensor -> Python ----
 
+# For parsing sensor output: unknown keys are rejected (the schemas' additionalProperties: false) and values are not
+# coerced, so "443" is not a port and true is not a count. Literal fields still compare by equality: "v": true passes as 1.
+_WIRE_CONFIG = ConfigDict(extra="forbid", strict=True)
 
+
+@with_config(_WIRE_CONFIG)
 class Packet(TypedDict):
 	"""One sampled packet. schemas/wire/packet.schema.json"""
 
@@ -36,6 +43,7 @@ class Packet(TypedDict):
 	cap_len: int  # bytes captured, at most frame_len
 
 
+@with_config(_WIRE_CONFIG)
 class Flow(TypedDict):
 	"""One bidirectional flow, emitted when it ends; src_* is the originator. schemas/wire/flow.schema.json"""
 
@@ -59,6 +67,7 @@ class Flow(TypedDict):
 	end_reason: FlowEndReason
 
 
+@with_config(_WIRE_CONFIG)
 class Stats(TypedDict):
 	"""Sensor counters for one interval, not running totals. schemas/wire/stats.schema.json"""
 
@@ -74,6 +83,7 @@ class Stats(TypedDict):
 	sampled_out: int  # counted but not emitted as Packet
 
 
+@with_config(_WIRE_CONFIG)
 class Dns(TypedDict):
 	"""One query matched to its response, or unanswered after a timeout. schemas/wire/dns.schema.json"""
 
@@ -90,6 +100,7 @@ class Dns(TypedDict):
 	response_ms: float | None  # None when unanswered
 
 
+@with_config(_WIRE_CONFIG)
 class Arp(TypedDict):
 	"""One ARP request or reply, unsampled. schemas/wire/arp.schema.json"""
 
