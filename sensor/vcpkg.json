@@ -2,6 +2,7 @@
   "dependencies": [
     "fmt",
     "pcapplusplus",
-    "nlohmann-json"
+    "nlohmann-json",
+    "doctest"
   ]
 }

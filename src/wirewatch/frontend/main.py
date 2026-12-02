@@ -7,12 +7,11 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from wirewatch.backend import Packet, capture_packets, default_device, list_devices
+from wirewatch.backend import capture_packets, default_device, list_devices
 from wirewatch.frontend import server
-from wirewatch.records import Alert
+from wirewatch.records import Alert, Packet
 
-# Every packet goes to each detector's process method. Empty for now: the port scan rule
-# needs dst_port and flags, and the sensor doesn't send those yet.
+# Every packet goes to each detector's process method. Empty until a detector is wired in.
 DETECTORS: list[Callable[[Packet], list[Alert]]] = []
 
 

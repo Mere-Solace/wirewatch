@@ -5,26 +5,22 @@ import threading
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import TYPE_CHECKING, override
+from typing import override
 
-from wirewatch.records import Alert, Conversation, Health
-
-if TYPE_CHECKING:
-	# a runtime import would load the compiled extension; only the type is needed here
-	from wirewatch.backend import Packet
+from wirewatch.records import Alert, Conversation, Health, Packet
 
 STATIC = Path(__file__).parent / "static"
 DEFAULT_PORT = 8000
 RECENT = 500  # packets and alerts kept for the page; older ones drop off
 
 _lock = threading.Lock()
-_packets: "deque[Packet]" = deque(maxlen=RECENT)
+_packets: deque[Packet] = deque(maxlen=RECENT)
 _alerts: deque[Alert] = deque(maxlen=RECENT)
 _health: Health | None = None
 _conversations: list[Conversation] = []
 
 
-def add_packet(packet: "Packet") -> None:
+def add_packet(packet: Packet) -> None:
 	with _lock:
 		_packets.append(packet)
 

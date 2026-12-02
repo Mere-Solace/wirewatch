@@ -7,7 +7,9 @@ import subprocess
 from collections.abc import Generator
 from importlib import resources
 from pathlib import Path
-from typing import TypedDict, cast
+from typing import cast
+
+from wirewatch.records import Packet
 
 from ._wirewatch import default_device, list_devices
 
@@ -23,14 +25,6 @@ def _sensor_path() -> Path:
 	else:
 		return Path(str(resources.files("wirewatch.backend") / "bin" / "sensor"))
 
-
-class Packet(TypedDict):
-	src: str
-	dst: str
-	frame_len: int
-	cap_len: int
-	tv_sec: int
-	tv_nsec: int
 
 def _stop_sensor(proc: subprocess.Popen[str]) -> None:
 	# Closing stdin is how a live capture is told to stop.

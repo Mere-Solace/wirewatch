@@ -1,0 +1,34 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <string>
+
+#include <nlohmann/json_fwd.hpp>
+
+namespace wirewatch {
+
+	enum class Proto : std::uint8_t { Other, Tcp, Udp, Icmp, Icmpv6 };
+
+	// The wire "packet" record, schemas/wire/packet.schema.json. JSON keys are snake_case versions of the member names.
+	struct PacketRecord {
+		double ts{}; // epoch seconds
+		std::string srcIp;
+		std::string dstIp;
+		Proto proto{Proto::Other};
+		std::optional<std::uint16_t> srcPort; // empty unless proto is Tcp or Udp
+		std::optional<std::uint16_t> dstPort;
+		std::optional<std::string> tcpFlags; // set flags in FSRPAUEC order, e.g. "SA"; empty unless proto is Tcp
+		std::uint32_t frameLen{}; // bytes on the wire
+		std::uint32_t capLen{}; // bytes captured, at most frameLen
+
+		bool operator==(const PacketRecord &) const = default;
+	};
+
+	// Writes every schema key; an empty optional is written as null.
+	void to_json(nlohmann::json &json, const PacketRecord &record);
+
+	// Throws nlohmann::json::exception on a missing key, a wrong type, or a "type" or "v" other than packet and 1.
+	void from_json(const nlohmann::json &json, PacketRecord &record);
+
+} // namespace wirewatch

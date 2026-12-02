@@ -1,0 +1,24 @@
+add_executable(sensor_tests)
+
+target_sources(sensor_tests
+	PRIVATE
+		test_main.cxx
+		test_packet.cxx
+		test_packet_decode.cxx
+		test_packet_writer.cxx
+)
+
+target_link_libraries(sensor_tests
+	PRIVATE
+		capture
+		core
+		doctest::doctest
+		PcapPlusPlus::Packet++
+)
+
+target_compile_definitions(sensor_tests
+	PRIVATE
+		WIREWATCH_TESTDATA_DIR="${PROJECT_SOURCE_DIR}/../testdata"
+)
+
+add_test(NAME sensor_tests COMMAND sensor_tests)

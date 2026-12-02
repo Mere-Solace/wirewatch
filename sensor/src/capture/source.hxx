@@ -2,7 +2,6 @@
 
 #include <functional>
 #include <string>
-#include <string_view>
 
 namespace pcpp {
 	class RawPacket;
@@ -16,7 +15,5 @@ namespace wirewatch {
 	struct CaptureError {
 		std::string message;
 	};
-
-	inline constexpr std::string_view CAPTURE_FILTER = "tcp";
 
 } // namespace wirewatch
