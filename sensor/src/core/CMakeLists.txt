@@ -17,4 +17,5 @@ target_sources(core
 		FILES
 			packet.hxx
 			packet_decode.hxx
+			timestamp.hxx
 )

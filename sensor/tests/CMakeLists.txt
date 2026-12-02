@@ -7,6 +7,7 @@ target_sources(sensor_tests
 		test_packet.cxx
 		test_packet_decode.cxx
 		test_packet_writer.cxx
+		test_timestamp.cxx
 )
 
 target_link_libraries(sensor_tests

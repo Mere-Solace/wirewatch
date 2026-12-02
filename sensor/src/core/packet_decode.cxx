@@ -12,11 +12,11 @@
 #include <pcapplusplus/TcpLayer.h>
 #include <pcapplusplus/UdpLayer.h>
 
+#include "timestamp.hxx"
+
 namespace wirewatch {
 
 	namespace {
-
-		constexpr double NANOSECONDS_PER_SECOND = 1e9;
 
 		std::string tcpFlags(const pcpp::tcphdr &header) {
 			std::string flags;
@@ -84,9 +84,8 @@ namespace wirewatch {
 		}
 		const auto &ip = dynamic_cast<const pcpp::IPLayer &>(*network);
 
-		const timespec captured = raw->getPacketTimeStamp();
 		PacketRecord record;
-		record.ts = static_cast<double>(captured.tv_sec) + static_cast<double>(captured.tv_nsec) / NANOSECONDS_PER_SECOND;
+		record.ts = epochSeconds(raw->getPacketTimeStamp());
 		record.srcIp = ip.getSrcIPAddress().toString();
 		record.dstIp = ip.getDstIPAddress().toString();
 		record.frameLen = static_cast<std::uint32_t>(raw->getFrameLength());
