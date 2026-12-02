@@ -4,6 +4,7 @@ target_sources(sensor_tests
 	PRIVATE
 		frames.cxx
 		test_arp.cxx
+		test_arp_decode.cxx
 		test_main.cxx
 		test_packet.cxx
 		test_packet_decode.cxx

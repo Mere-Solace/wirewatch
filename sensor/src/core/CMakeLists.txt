@@ -10,6 +10,7 @@ target_link_libraries(core
 target_sources(core
 	PRIVATE 
 		arp.cxx
+		arp_decode.cxx
 		packet.cxx
 		packet_decode.cxx
 		
@@ -17,6 +18,7 @@ target_sources(core
 	FILE_SET HEADERS
 		FILES
 			arp.hxx
+			arp_decode.hxx
 			packet.hxx
 			packet_decode.hxx
 			timestamp.hxx
