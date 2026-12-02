@@ -1,15 +1,14 @@
 """Runs the sensor executable as a subprocess and reads its output."""
 
 import contextlib
-import json
 import os
 import subprocess
 from collections.abc import Generator
 from importlib import resources
 from pathlib import Path
-from typing import cast
 
-from wirewatch.records import Packet
+from wirewatch.backend.parse import parse_line
+from wirewatch.records import WireRecord
 
 # Starting guess: long enough for the sensor to stop a capture and flush its output.
 SENSOR_STOP_TIMEOUT_SECONDS = 5.0
@@ -36,10 +35,11 @@ def _stop_sensor(proc: subprocess.Popen[str]) -> None:
 		proc.stdout.close()
 
 
-def read_records(interface: str | None = None, pcap: Path | None = None) -> Generator[Packet]:
-	"""Yield packets from a live interface or a pcap file; pass exactly one.
+def read_records(interface: str | None = None, pcap: Path | None = None) -> Generator[WireRecord]:
+	"""Yield the sensor's records from a live interface or a pcap file; pass exactly one.
 
-	Live capture runs until the generator is closed. Closing it stops the sensor.
+	Lines that are not valid records are logged and skipped (see parse.parse_line). Live capture runs until the
+	generator is closed, and closing it stops the sensor. Raises RuntimeError if the sensor exits with an error.
 	"""
 	if interface is not None and pcap is None:
 		source = ["--interface", interface]
@@ -49,15 +49,19 @@ def read_records(interface: str | None = None, pcap: Path | None = None) -> Gene
 		raise ValueError("read_records needs exactly one of interface or pcap. Pass an interface name to capture live, or a pcap path to replay a file.")
 
 	command = [str(_sensor_path()), *source]
-	print("-----------------------------------------")
 	proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 	try:
 		assert proc.stdout is not None
 		for line in proc.stdout:
-			print(line)
-			yield cast(Packet, json.loads(line))
+			record = parse_line(line)
+			if record is not None:
+				yield record
 	finally:
 		_stop_sensor(proc)
 
 	if proc.returncode != 0:
-		raise RuntimeError(f"sensor exited with code {proc.returncode}")
+		raise RuntimeError(
+			f"The sensor exited with code {proc.returncode}; its own message is above. "
+			+ "Check that it has capture permission (start the app with uv run scripts/dev.py), "
+			+ "that the interface exists, or that the --read file is a pcap."
+		)

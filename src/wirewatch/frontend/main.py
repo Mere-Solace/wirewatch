@@ -40,23 +40,25 @@ def main() -> None:
 	if pcap is not None:
 		if not pcap.is_file():
 			sys.exit(f"No pcap file at {pcap}. Check the path passed to --read.")
-		packets = read_records(pcap=pcap)
+		records = read_records(pcap=pcap)
 		source_label = f"Replaying {pcap}"
 	else:
 		interface = pick_interface(args.interface)
-		packets = read_records(interface=interface)
+		records = read_records(interface=interface)
 		source_label = f"Capturing on {interface}"
 
 	dashboard = server.serve(args.port)
 	print(f"{source_label}. Dashboard: http://127.0.0.1:{dashboard.server_port} (Ctrl+C to stop)", flush=True)
 
 	try:
-		with contextlib.closing(packets):
-			for packet in packets:
-				server.add_packet(packet)
-				for detect in DETECTORS:
-					for alert in detect(packet):
-						server.add_alert(alert)
+		with contextlib.closing(records):
+			for record in records:
+				# other record types have no consumer yet
+				if record["type"] == "packet":
+					server.add_packet(record)
+					for detect in DETECTORS:
+						for alert in detect(record):
+							server.add_alert(alert)
 		if pcap is not None:
 			print("Replay finished.", flush=True)
 			while True:
