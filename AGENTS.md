@@ -40,7 +40,6 @@ sensor (C++ subprocess, needs capture privileges)
 Records that cross a boundary (sensor → Python, module → module) are defined once and imported everywhere else.
 
 - Schemas in `schemas/` are the source of truth, `src/wirewatch/records.py` mirrors them in Python, and `docs/design/records.md` explains the conventions.
-- `backend/__init__.py` still has its own `Packet` matching what the sensor emits today. It goes away once the sensor emits the new `packet` record.
 - **Do not invent a new record shape or rename keys in a feature PR.** If you need a field that doesn't exist, tell the user. The change goes to the C++ emitter, `schemas/`, the Python type, and the parser together (see "Wire types stay in sync" in both rules files).
 
 ## Where things go
