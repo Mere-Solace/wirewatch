@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <ctime>
 #include <initializer_list>
+#include <string_view>
 #include <vector>
 
 // Builders for test frames, header by header. Checksums are left zero; nothing in the sensor checks them.
@@ -44,6 +45,17 @@ namespace frames {
 	inline constexpr Ipv4Address CLIENT_IPV4{10, 0, 0, 1};
 	inline constexpr Ipv4Address SERVER_IPV4{10, 0, 0, 2};
 
+	inline constexpr std::uint16_t DNS_TYPE_A = 1;
+	inline constexpr std::uint16_t DNS_TYPE_CNAME = 5;
+	inline constexpr std::uint16_t DNS_TYPE_AAAA = 28;
+	inline constexpr std::uint16_t DNS_RESPONSE = 0x8180; // QR, RD and RA set, opcode QUERY, rcode NOERROR
+	inline constexpr std::uint16_t DNS_QUERY = 0x0100; // RD set, opcode QUERY
+
+	struct DnsAnswer {
+		std::uint16_t type;
+		Bytes data; // rdata as sent: 4 bytes for A, 16 for AAAA, an encoded name for CNAME
+	};
+
 	struct Ipv4Options {
 		std::uint16_t flagsAndOffset = DONT_FRAGMENT;
 		Ipv4Address src = CLIENT_IPV4;
@@ -63,6 +75,12 @@ namespace frames {
 	Bytes udp(std::uint16_t srcPort, std::uint16_t dstPort, std::size_t payloadLen = 0);
 	Bytes icmpEchoRequest();
 	Bytes icmpv6EchoRequest();
+	// A name in DNS wire form: length-prefixed labels and a zero byte.
+	Bytes dnsName(std::string_view name);
+	// One question for name; each answer names the question through a compression pointer.
+	Bytes dnsMessage(std::uint16_t txid, std::uint16_t flags, std::string_view name, std::uint16_t qtype,
+		const std::vector<DnsAnswer> &answers = {});
+
 	// 02:00:00:00:00:01 at 10.0.0.1 asks who has 10.0.0.2.
 	Bytes arpRequest();
 	// 02:00:00:00:00:02 at 10.0.0.2 answers 02:00:00:00:00:01 at 10.0.0.1.

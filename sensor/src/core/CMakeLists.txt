@@ -12,6 +12,7 @@ target_sources(core
 		arp.cxx
 		arp_decode.cxx
 		dns.cxx
+		dns_decode.cxx
 		packet.cxx
 		packet_decode.cxx
 		
@@ -21,6 +22,7 @@ target_sources(core
 			arp.hxx
 			arp_decode.hxx
 			dns.hxx
+			dns_decode.hxx
 			packet.hxx
 			packet_decode.hxx
 			timestamp.hxx
