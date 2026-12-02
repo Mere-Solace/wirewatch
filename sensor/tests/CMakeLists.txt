@@ -7,6 +7,7 @@ target_sources(sensor_tests
 		test_arp_decode.cxx
 		test_dns.cxx
 		test_dns_decode.cxx
+		test_dns_tracker.cxx
 		test_main.cxx
 		test_packet.cxx
 		test_packet_decode.cxx
