@@ -11,7 +11,7 @@ target_sources(sensor_tests
 		test_main.cxx
 		test_packet.cxx
 		test_packet_decode.cxx
-		test_packet_writer.cxx
+		test_record_emitter.cxx
 		test_timestamp.cxx
 )
 
