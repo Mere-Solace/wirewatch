@@ -10,8 +10,8 @@
 #include <pcapplusplus/RawPacket.h>
 
 #include <live_capture.hxx>
-#include <packet_writer.hxx>
 #include <pcap_replay.hxx>
+#include <record_emitter.hxx>
 #include <source.hxx>
 
 #include "options.hxx"
@@ -39,10 +39,6 @@ namespace {
 
 	constexpr int EXIT_RUNTIME_ERROR = 1;
 	constexpr int EXIT_USAGE_ERROR = 2;
-
-	void writeToStdout(pcpp::RawPacket &raw) {
-		wirewatch::writePacket(raw, std::cout);
-	}
 
 	int exitCode(const std::optional<wirewatch::CaptureError> &error) {
 		if (!error) {
@@ -80,13 +76,16 @@ int main(int argc, char *argv[]) {
 	// allow for termination/interruption 
 	const std::atomic<bool> &stop = wirewatch::installStopHandlers();
 
+	wirewatch::RecordEmitter emitter{std::cout};
+	const wirewatch::PacketHandler onPacket = [&emitter](pcpp::RawPacket &raw) { emitter.onPacket(raw); };
+
 	// if call requested a live capture, begin the capture loop
 	if (const auto *live = std::get_if<wirewatch::LiveSource>(&options.source)) {
 		wirewatch::stopOnStdinClose();
-		return exitCode(wirewatch::captureLive(live->interfaceName, writeToStdout, stop));
+		return exitCode(wirewatch::captureLive(live->interfaceName, onPacket, stop));
 	}
 
 	// else, replay from a .pcap
 	const auto &replay = std::get<wirewatch::ReplaySource>(options.source);
-	return exitCode(wirewatch::replayPcap(replay.path, writeToStdout, stop));
+	return exitCode(wirewatch::replayPcap(replay.path, onPacket, stop));
 }

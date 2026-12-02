@@ -12,7 +12,7 @@ target_sources(capture
 		devices.cxx
 		pcap_replay.cxx
 		live_capture.cxx
-		packet_writer.cxx
+		record_emitter.cxx
 
 	PUBLIC
 		FILE_SET HEADERS
@@ -20,6 +20,6 @@ target_sources(capture
 			devices.hxx
 			pcap_replay.hxx
 			live_capture.hxx
-			packet_writer.hxx
+			record_emitter.hxx
 			source.hxx
 )
