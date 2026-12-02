@@ -7,7 +7,8 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from wirewatch.backend import capture_packets, default_device, list_devices
+from wirewatch.backend.devices import default_device, list_devices
+from wirewatch.backend.sensor import read_records
 from wirewatch.frontend import server
 from wirewatch.records import Alert, Packet
 
@@ -39,11 +40,11 @@ def main() -> None:
 	if pcap is not None:
 		if not pcap.is_file():
 			sys.exit(f"No pcap file at {pcap}. Check the path passed to --read.")
-		packets = capture_packets(pcap=pcap)
+		packets = read_records(pcap=pcap)
 		source_label = f"Replaying {pcap}"
 	else:
 		interface = pick_interface(args.interface)
-		packets = capture_packets(interface=interface)
+		packets = read_records(interface=interface)
 		source_label = f"Capturing on {interface}"
 
 	dashboard = server.serve(args.port)
