@@ -2,21 +2,324 @@
 <html lang="en">
 <head>
 	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>Wirewatch</title>
+	<!-- IBM Plex per the frontend direction (#23). Loaded without blocking: media="print" lets the page draw at once in the
+	     fallback fonts below, and onload switches the fonts in, so a network that drops traffic to Google never blanks the page. -->
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
+	<style>
+		/* Inline because server.py serves only / and /api/state; #37 moves this to static/style.css. */
+		:root {
+			--bg: #ffffff;
+			--panel: #f5f6f8;
+			--fg: #1b1f24;
+			--muted: #5b6470;
+			--line: #d9dde3;
+			--accent: #0b6bcb;
+			--accent-soft: #e6f0fb;
+			--bad: #c62828;
+			--warn: #a35f00;
+			--sans: "IBM Plex Sans", system-ui, sans-serif;
+			--mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+		}
+
+		* { box-sizing: border-box; }
+		body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 var(--sans); }
+		.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+		.empty { margin: 12px 0; color: var(--muted); }
+
+		header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 32px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+		h1 { margin: 0; font-size: 18px; font-weight: 600; }
+		.stats { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0; }
+		.stats div { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+		dt { color: var(--muted); font-size: 13px; }
+		dd { margin: 0; }
+		#connection { margin: 0 0 0 auto; color: var(--bad); font-weight: 500; }
+
+		main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+		section { padding: 16px 20px; }
+		#detail-pane { border-left: 1px solid var(--line); min-height: 50vh; }
+		@media (max-width: 1000px) {
+			main { grid-template-columns: minmax(0, 1fr); }
+			#detail-pane { border-left: 0; border-top: 1px solid var(--line); min-height: 0; }
+		}
+		h2 { margin: 0 0 10px; color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+		.held { margin-left: 8px; color: var(--accent); font-weight: 500; letter-spacing: 0; text-transform: none; }
+
+		table { width: 100%; border-collapse: collapse; }
+		th { position: sticky; top: 0; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 13px; font-weight: 500; text-align: left; }
+		td { padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+		.table-scroll { max-height: 70vh; overflow-y: auto; border: 1px solid var(--line); }
+		#alert-rows tr { cursor: pointer; }
+		#alert-rows tr:hover { background: var(--panel); }
+		#alert-rows tr[aria-current="true"] { background: var(--accent-soft); }
+		#alert-rows tr[aria-current="true"] td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+		#alert-rows tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+		.sev-CRITICAL { color: var(--bad); font-weight: 600; }
+		.sev-HIGH { color: var(--bad); }
+		.sev-MEDIUM { color: var(--warn); }
+		.sev-LOW { color: var(--muted); }
+
+		#detail-title { margin: 0 0 4px; font-size: 20px; font-weight: 600; }
+		.meta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 16px; color: var(--muted); }
+		h4 { margin: 16px 0 4px; color: var(--muted); font-size: 13px; font-weight: 500; }
+		#detail p { margin: 0; }
+		.evidence { border: 1px solid var(--line); }
+		.evidence td:first-child { width: 40%; color: var(--muted); }
+
+		#raw-panel { margin: 0 20px 20px; color: var(--muted); }
+		#raw { max-height: 50vh; overflow: auto; padding: 10px; background: var(--panel); border: 1px solid var(--line); color: var(--fg); font: 13px/1.4 var(--mono); }
+	</style>
 </head>
 <body>
-	<h1>Wirewatch</h1>
-	<p>Placeholder page: shows the raw /api/state JSON.</p>
-	<pre id="state">waiting for /api/state</pre>
+	<header>
+		<h1>Wirewatch</h1>
+		<dl class="stats">
+			<div><dt>Packets</dt><dd id="packet-count" class="mono" title="Packets received from the sensor since Wirewatch started">0</dd></div>
+			<div><dt>Last record</dt><dd id="last-record" class="mono">none yet</dd></div>
+		</dl>
+		<p id="connection" hidden>No connection to the Wirewatch server. Retrying every second.</p>
+	</header>
+
+	<main>
+		<section aria-labelledby="alerts-heading">
+			<h2 id="alerts-heading">Alerts <span id="alerts-held" class="held" hidden></span></h2>
+			<div id="alert-table" class="table-scroll">
+				<table>
+					<thead><tr><th>Time</th><th>Severity</th><th>Device</th><th>Title</th></tr></thead>
+					<tbody id="alert-rows"></tbody>
+				</table>
+			</div>
+			<p id="no-alerts" class="empty">No alerts yet.</p>
+		</section>
+
+		<section id="detail-pane" aria-labelledby="detail-heading">
+			<h2 id="detail-heading">Details</h2>
+			<p id="detail-empty" class="empty">Select an alert to see what happened and what to do next.</p>
+			<article id="detail" hidden>
+				<h3 id="detail-title"></h3>
+				<p class="meta">
+					<span id="detail-severity" class="mono"></span>
+					<span id="detail-device" class="mono"></span>
+					<span id="detail-rule" class="mono"></span>
+					<span id="detail-time" class="mono"></span>
+				</p>
+				<h4>What happened</h4>
+				<p id="detail-what"></p>
+				<h4>Why this severity</h4>
+				<p id="detail-why"></p>
+				<h4>What to do next</h4>
+				<p id="detail-next"></p>
+				<h4>Evidence</h4>
+				<table class="evidence"><tbody id="detail-evidence"></tbody></table>
+				<p id="no-evidence" class="empty" hidden>No evidence attached.</p>
+			</article>
+		</section>
+	</main>
+
+	<details id="raw-panel">
+		<summary>Raw /api/state</summary>
+		<pre id="raw">waiting for /api/state</pre>
+	</details>
 
 	<script>
-		// Placeholder until Juan's page replaces it. Asks the server for new data once a second.
-		async function refresh() {
-			const response = await fetch("/api/state");
-			document.getElementById("state").textContent = JSON.stringify(await response.json(), null, 2);
+		// Asks the server for new data once a second (docs/design/decisions.md: dashboard transport). Text from records
+		// is set with textContent, never innerHTML, because alert fields can carry names taken from captured traffic.
+		const POLL_MS = 1000;
+		// a server that stops answering without closing the connection shows as no connection after this long
+		const FETCH_TIMEOUT_MS = 3000;
+
+		const $ = (id) => document.getElementById(id);
+
+		let alerts = [];  // newest first, from the latest poll
+		let shownAlerts = [];  // what the table shows; falls behind alerts while the pointer is on the table
+		let selectedKey = null;
+		let drawnSignature = null;
+		// the rows hold still under the pointer, so a new alert never moves another row under a click
+		let pointerOnTable = false;
+
+		function pad(n) {
+			return String(n).padStart(2, "0");
 		}
-		refresh();
-		setInterval(refresh, 1000);
+
+		function clockTime(ts) {
+			const d = new Date(ts * 1000);
+			return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+		}
+
+		function dateTime(ts) {
+			const d = new Date(ts * 1000);
+			return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${clockTime(ts)}`;
+		}
+
+		// until #25, the sensor's packets carry tv_sec/tv_nsec instead of the schema's ts
+		function packetTime(packet) {
+			return packet.ts ?? packet.tv_sec + packet.tv_nsec / 1e9;
+		}
+
+		// every field, so two alerts from the same record that differ only in severity or evidence get different keys.
+		// Alerts that match in every field share a key, which is harmless since their rows and details are the same.
+		function alertKey(alert) {
+			return JSON.stringify(alert);
+		}
+
+		// aria-current rather than aria-selected, which screen readers honor only inside a grid, not a plain table
+		function markSelected(row) {
+			if (row.dataset.key === selectedKey) {
+				row.setAttribute("aria-current", "true");
+			} else {
+				row.removeAttribute("aria-current");
+			}
+		}
+
+		function cell(text, className, title) {
+			const td = document.createElement("td");
+			td.textContent = text;
+			if (className) td.className = className;
+			if (title) td.title = title;
+			return td;
+		}
+
+		function drawHeader(state) {
+			// packets holds only the newest few hundred; packet_total counts every one
+			$("packet-count").textContent = state.packet_total.toLocaleString("en-US");
+			const times = [...state.packets.map(packetTime), ...state.alerts.map((alert) => alert.ts)];
+			if (state.health) times.push(state.health.ts);
+			const last = Math.max(...times.filter(Number.isFinite));
+			$("last-record").textContent = Number.isFinite(last) ? dateTime(last) : "none yet";
+		}
+
+		function drawAlerts() {
+			if (pointerOnTable) {
+				drawHeldNote();
+				return;
+			}
+			$("alerts-held").hidden = true;
+
+			// every key, not just the ends: once the server is full, an alert can drop out of the middle as another arrives
+			// there. JSON never contains a raw newline, so the joined string can't match a different list.
+			const signature = alerts.map(alertKey).join("\n");
+			if (signature === drawnSignature) return;  // unchanged; redrawing would reset hover and focus every second
+
+			const focusedKey = document.activeElement?.dataset?.key;
+			$("alert-rows").replaceChildren(...alerts.map((alert) => {
+				const row = document.createElement("tr");
+				row.dataset.key = alertKey(alert);
+				row.tabIndex = 0;
+				markSelected(row);
+				row.append(
+					cell(clockTime(alert.ts), "mono", dateTime(alert.ts)),
+					cell(alert.severity, `mono sev-${alert.severity}`),
+					cell(alert.device, "mono"),
+					cell(alert.title),
+				);
+				return row;
+			}));
+			if (focusedKey !== undefined) {
+				[...$("alert-rows").rows].find((row) => row.dataset.key === focusedKey)?.focus();
+			}
+			shownAlerts = alerts;
+			$("no-alerts").hidden = alerts.length > 0;
+			drawDetail();
+			drawnSignature = signature;  // only after a full draw, so a draw that throws is tried again next poll
+		}
+
+		function drawHeldNote() {
+			const shown = new Set(shownAlerts.map(alertKey));
+			const waiting = alerts.filter((alert) => !shown.has(alertKey(alert))).length;
+			$("alerts-held").textContent = `${waiting} new, shown when the pointer leaves the table`;
+			$("alerts-held").hidden = waiting === 0;
+		}
+
+		function drawDetail() {
+			const alert = shownAlerts.find((candidate) => alertKey(candidate) === selectedKey);
+			$("detail").hidden = alert === undefined;
+			$("detail-empty").hidden = alert !== undefined;
+			if (alert === undefined) return;
+
+			$("detail-title").textContent = alert.title;
+			$("detail-severity").textContent = alert.severity;
+			$("detail-severity").className = `mono sev-${alert.severity}`;
+			$("detail-device").textContent = alert.device;
+			$("detail-rule").textContent = alert.rule;
+			$("detail-time").textContent = dateTime(alert.ts);
+			$("detail-what").textContent = alert.what;
+			$("detail-why").textContent = alert.why;
+			$("detail-next").textContent = alert.next;
+
+			const evidence = Object.entries(alert.evidence ?? {});
+			$("detail-evidence").replaceChildren(...evidence.map(([name, value]) => {
+				const row = document.createElement("tr");
+				row.append(cell(name, "mono"), cell(String(value), "mono"));
+				return row;
+			}));
+			$("no-evidence").hidden = evidence.length > 0;
+		}
+
+		// marks the row in place instead of redrawing, so selecting never pulls in alerts that are being held back
+		function select(row) {
+			if (row === null) return;
+			selectedKey = row.dataset.key;
+			for (const other of $("alert-rows").rows) {
+				markSelected(other);
+			}
+			drawDetail();
+		}
+
+		$("alert-table").addEventListener("pointerenter", () => {
+			pointerOnTable = true;
+		});
+		$("alert-table").addEventListener("pointerleave", () => {
+			pointerOnTable = false;
+			drawAlerts();
+		});
+		$("alert-rows").addEventListener("click", (event) => select(event.target.closest("tr")));
+		$("alert-rows").addEventListener("keydown", (event) => {
+			if (event.key !== "Enter" && event.key !== " ") return;
+			event.preventDefault();
+			select(event.target.closest("tr"));
+		});
+
+		async function fetchState() {
+			const response = await fetch("/api/state", { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+			if (!response.ok) throw new Error(`HTTP ${response.status}`);
+			return response.json();
+		}
+
+		async function refresh() {
+			let state;
+			try {
+				state = await fetchState();
+			} catch {
+				$("connection").hidden = false;  // only a failed request or unreadable reply means no connection
+				return;
+			}
+			$("connection").hidden = true;
+
+			try {
+				if ($("raw-panel").open) $("raw").textContent = JSON.stringify(state, null, 2);
+				// the server keeps alerts in arrival order; reversed first so equal times show the latest arrival on top
+				alerts = state.alerts.slice().reverse().sort((a, b) => b.ts - a.ts);
+				drawHeader(state);
+				drawAlerts();
+			} catch (error) {
+				console.error(
+					"Could not draw the latest /api/state, probably because a record has an unexpected shape. "
+					+ "The page keeps what it last drew and tries again on the next poll. Open 'Raw /api/state' to see the data.",
+					error,
+				);
+			}
+		}
+
+		// waits for each answer before asking again, so a slow server never piles up requests
+		async function poll() {
+			await refresh();
+			setTimeout(poll, POLL_MS);
+		}
+		poll();
 	</script>
 </body>
 </html>
