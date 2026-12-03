@@ -11,14 +11,21 @@ import uvicorn
 
 from wirewatch.analysis.conversations import ConversationTracker
 from wirewatch.analysis.detection.arp_spoof import ArpSpoofDetector
+from wirewatch.analysis.detection.canary import CanaryDetector
 from wirewatch.analysis.detection.dns_failures import DnsFailureDetector
+from wirewatch.analysis.detection.port_scan import PortScanDetector
 from wirewatch.backend.devices import default_device, list_devices
 from wirewatch.backend.sensor import read_records
 from wirewatch.frontend import server
 from wirewatch.records import Alert, WireRecord
 
 # Every record goes to each detector's process method, which ignores the types it doesn't use.
-DETECTORS: list[Callable[[WireRecord], list[Alert]]] = [ArpSpoofDetector().process, DnsFailureDetector().process]
+DETECTORS: list[Callable[[WireRecord], list[Alert]]] = [
+	ArpSpoofDetector().process,
+	DnsFailureDetector().process,
+	CanaryDetector().process,
+	PortScanDetector().process,
+]
 
 # Starting guess: the sensor writes a stats record every second, so the capture thread sees the stop within about one
 # second, then waits up to the sensor's own stop timeout (5 s) for it to exit.
