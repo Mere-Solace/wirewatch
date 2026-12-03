@@ -9,13 +9,14 @@ from pathlib import Path
 
 import uvicorn
 
+from wirewatch.analysis.detection.arp_spoof import ArpSpoofDetector
 from wirewatch.backend.devices import default_device, list_devices
 from wirewatch.backend.sensor import read_records
 from wirewatch.frontend import server
-from wirewatch.records import Alert, Packet, WireRecord
+from wirewatch.records import Alert, WireRecord
 
-# Every packet goes to each detector's process method. Empty until a detector is wired in.
-DETECTORS: list[Callable[[Packet], list[Alert]]] = []
+# Every record goes to each detector's process method, which ignores the types it doesn't use.
+DETECTORS: list[Callable[[WireRecord], list[Alert]]] = [ArpSpoofDetector().process]
 
 # Starting guess: the sensor writes a stats record every second, so the capture thread sees the stop within about one
 # second, then waits up to the sensor's own stop timeout (5 s) for it to exit.
@@ -81,12 +82,12 @@ def run_capture(records: Generator[WireRecord], stop: threading.Event, dashboard
 			for record in records:
 				if stop.is_set():
 					return
-				# other record types have no consumer yet
+				for detect in DETECTORS:
+					for alert in detect(record):
+						server.add_alert(alert)
+				# the dashboard doesn't use the other record types yet
 				if record["type"] == "packet":
 					server.add_packet(record)
-					for detect in DETECTORS:
-						for alert in detect(record):
-							server.add_alert(alert)
 				elif record["type"] == "stats":
 					server.add_stats(record)
 	except RuntimeError as error:
