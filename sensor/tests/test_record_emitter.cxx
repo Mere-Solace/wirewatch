@@ -1,8 +1,10 @@
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <ctime>
 #include <filesystem>
 #include <optional>
+#include <ostream>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -15,9 +17,11 @@
 
 #include <pcap_replay.hxx>
 #include <record_emitter.hxx>
+#include <record_writer.hxx>
 #include <source.hxx>
 
 #include "frames.hxx"
+#include "gated_stream.hxx"
 
 using namespace frames;
 
@@ -60,12 +64,14 @@ namespace {
 	// Feeds each frame to one emitter at its time, finishes it, and returns every record written.
 	std::vector<nlohmann::json> emitAll(const std::vector<std::pair<timespec, Bytes>> &timedFrames) {
 		std::ostringstream out;
-		wirewatch::RecordEmitter emitter{out, STATS_INTERVAL_SECONDS, wirewatch::StatsClock::PacketTime};
+		wirewatch::RecordWriter writer{out, wirewatch::WhenFull::Wait};
+		wirewatch::RecordEmitter emitter{writer, STATS_INTERVAL_SECONDS, wirewatch::StatsClock::PacketTime};
 		for (const auto &[time, frame] : timedFrames) {
 			pcpp::RawPacket raw{frame.data(), static_cast<int>(frame.size()), time, false};
 			emitter.onPacket(raw);
 		}
 		emitter.finish();
+		writer.stop();
 		return lines(out.str());
 	}
 
@@ -77,12 +83,14 @@ namespace {
 	std::vector<nlohmann::json> replayFixture(const char *name) {
 		const std::filesystem::path fixture = std::filesystem::path{WIREWATCH_TESTDATA_DIR} / name;
 		std::ostringstream out;
-		wirewatch::RecordEmitter emitter{out, STATS_INTERVAL_SECONDS, wirewatch::StatsClock::PacketTime};
+		wirewatch::RecordWriter writer{out, wirewatch::WhenFull::Wait};
+		wirewatch::RecordEmitter emitter{writer, STATS_INTERVAL_SECONDS, wirewatch::StatsClock::PacketTime};
 		const std::atomic<bool> stop{false};
 		const std::optional<wirewatch::CaptureError> error
 			= wirewatch::replayPcap(fixture, [&emitter](pcpp::RawPacket &raw) { emitter.onPacket(raw); }, stop);
 		REQUIRE_FALSE(error.has_value());
 		emitter.finish();
+		writer.stop();
 		return lines(out.str());
 	}
 
@@ -187,6 +195,7 @@ TEST_CASE("replaying a file writes stats whose packets add up to every frame in 
 		packets += record.at("packets").get<std::uint64_t>();
 		bytes += record.at("bytes").get<std::uint64_t>();
 		CHECK(record.at("drops_kernel") == 0);
+		CHECK(record.at("drops_output") == 0); // replay waits for the reader instead of dropping
 		CHECK(record.at("decode_errors") == 0);
 	}
 	CHECK(packets == 5);
@@ -223,17 +232,48 @@ TEST_CASE("a frame cut short counts as a decode error and still counts as a pack
 
 TEST_CASE("with Ticks, intervals close on ticks and carry the drop increase") {
 	std::ostringstream out;
-	wirewatch::RecordEmitter emitter{out, STATS_INTERVAL_SECONDS, wirewatch::StatsClock::Ticks};
+	wirewatch::RecordWriter writer{out, wirewatch::WhenFull::Drop};
+	wirewatch::RecordEmitter emitter{writer, STATS_INTERVAL_SECONDS, wirewatch::StatsClock::Ticks};
 	const double start = 1764547200.0;
 	emitter.onTick(start, {.kernel = 10, .byInterface = 0});
 	const Bytes ping = concat({ethernet(ETHERTYPE_IPV4), ipv4(IPPROTO_ICMP_, 8), icmpEchoRequest()});
 	pcpp::RawPacket raw{ping.data(), static_cast<int>(ping.size()), after(500), false}; // packet time is ignored
 	emitter.onPacket(raw);
 	emitter.onTick(start + 1.05, {.kernel = 13, .byInterface = 0});
+	writer.stop();
 
 	const std::vector<nlohmann::json> stats = ofType(lines(out.str()), "stats");
 	REQUIRE(stats.size() == 1);
 	CHECK(stats[0].at("packets") == 1);
 	CHECK(stats[0].at("drops_kernel") == 3);
 	CHECK(stats[0].at("ts").get<double>() == doctest::Approx(start + 1.0));
+}
+
+TEST_CASE("a reader that stops reading raises drops_output while capture keeps running") {
+	constexpr std::size_t CAPACITY = 4;
+	constexpr std::size_t LOST = 5;
+	gated::GatedBuffer buffer;
+	std::ostream out{&buffer};
+	wirewatch::RecordWriter writer{out, wirewatch::WhenFull::Drop, CAPACITY};
+	wirewatch::RecordEmitter emitter{writer, STATS_INTERVAL_SECONDS, wirewatch::StatsClock::Ticks};
+	const double start = 1764547200.0;
+	emitter.onTick(start, {});
+
+	const Bytes ping = concat({ethernet(ETHERTYPE_IPV4), ipv4(IPPROTO_ICMP_, 8), icmpEchoRequest()});
+	pcpp::RawPacket raw{ping.data(), static_cast<int>(ping.size()), CAPTURE_TIME, false};
+	emitter.onPacket(raw); // one packet record, which the writer takes and gets stuck on
+	buffer.waitUntilBlocked();
+	for (std::size_t i = 0; i < CAPACITY + LOST; ++i) {
+		emitter.onPacket(raw); // returns at once: the first CAPACITY fill the queue, the rest are dropped
+	}
+	emitter.onTick(start + 1.05, {});
+
+	buffer.open();
+	writer.stop();
+	const std::vector<nlohmann::json> records = lines(buffer.str());
+	CHECK(ofType(records, "packet").size() == 1 + CAPACITY);
+	const std::vector<nlohmann::json> stats = ofType(records, "stats");
+	REQUIRE(stats.size() == 1);
+	CHECK(stats[0].at("packets") == 1 + CAPACITY + LOST); // every frame is counted, written or not
+	CHECK(stats[0].at("drops_output") == LOST);
 }
