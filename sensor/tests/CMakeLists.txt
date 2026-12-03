@@ -3,6 +3,7 @@ add_executable(sensor_tests)
 target_sources(sensor_tests
 	PRIVATE
 		frames.cxx
+		gated_stream.cxx
 		test_arp.cxx
 		test_arp_decode.cxx
 		test_dns.cxx
@@ -13,6 +14,7 @@ target_sources(sensor_tests
 		test_packet.cxx
 		test_packet_decode.cxx
 		test_record_emitter.cxx
+		test_record_writer.cxx
 		test_stats.cxx
 		test_timestamp.cxx
 )

@@ -16,6 +16,7 @@ namespace wirewatch {
 		std::uint64_t bytes{}; // sum of frame lengths
 		std::uint64_t dropsKernel{};
 		std::uint64_t dropsInterface{}; // 0 where the platform does not report it
+		std::uint64_t dropsOutput{}; // records dropped because the reader of the sensor's output fell behind
 		std::uint64_t decodeErrors{};
 		std::uint64_t sampledOut{};
 
@@ -27,10 +28,12 @@ namespace wirewatch {
 	// Throws nlohmann::json::exception on a missing key, a wrong type, or a "type" or "v" other than stats and 1.
 	void from_json(const nlohmann::json &json, StatsRecord &record);
 
-	// Drop counts as the capture library reports them: running totals since the capture started.
+	// Running drop totals since the capture started: kernel and byInterface as the capture library reports them,
+	// output as the record writer counts them.
 	struct DropCounters {
 		std::uint64_t kernel{};
 		std::uint64_t byInterface{};
+		std::uint64_t output{};
 	};
 
 	// Counts packets into fixed intervals and closes each one into a StatsRecord. Time comes only from the

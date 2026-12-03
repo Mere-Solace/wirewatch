@@ -29,7 +29,7 @@
 			<div><dt>Packets</dt><dd id="packet-count" class="mono" title="Packets the sensor counted since Wirewatch started">0</dd></div>
 			<div><dt>Rate</dt><dd id="packet-rate" class="mono" title="Packets per second in the latest stats interval">-</dd></div>
 			<div><dt>Throughput</dt><dd id="throughput" class="mono" title="Bytes per second in the latest stats interval">-</dd></div>
-			<div><dt>Dropped, 5 min</dt><dd id="dropped" class="mono" title="Packets the capture dropped in the last five minutes of stats">0</dd></div>
+			<div><dt>Dropped, 5 min</dt><dd id="dropped" class="mono" title="Packets the capture dropped, plus records the app fell behind on, in the last five minutes of stats">0</dd></div>
 			<div><dt>Last record</dt><dd id="last-record" class="mono">none yet</dd></div>
 		</dl>
 		<p id="connection" hidden>No connection to the Wirewatch server. Retrying every second.</p>
@@ -52,9 +52,9 @@
 			</div>
 		</section>
 		<section class="panel span-4 chart-panel" aria-labelledby="drops-heading">
-			<header class="panel-head"><h2 id="drops-heading">Drops per second</h2><span id="drops-now" class="now mono" title="Kernel / interface"></span></header>
+			<header class="panel-head"><h2 id="drops-heading">Drops per second</h2><span id="drops-now" class="now mono" title="Kernel / interface / output"></span></header>
 			<div class="chart-wrap">
-				<div id="drops-chart" class="chart" role="img" aria-label="Packets dropped per second by the kernel and the interface"></div>
+				<div id="drops-chart" class="chart" role="img" aria-label="Drops per second: packets by the kernel and the interface, records by the sensor when the app fell behind"></div>
 				<p id="drops-empty" class="empty chart-empty">Waiting for stats from the sensor.</p>
 			</div>
 		</section>

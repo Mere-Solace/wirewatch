@@ -12,6 +12,7 @@
 #include <live_capture.hxx>
 #include <pcap_replay.hxx>
 #include <record_emitter.hxx>
+#include <record_writer.hxx>
 #include <source.hxx>
 
 #include "options.hxx"
@@ -21,6 +22,10 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+
+#include <fcntl.h>
+#include <io.h>
+
 // Npcap installs to System32\Npcap, which isn't on the DLL search path
 // unless it was installed in WinPcap-compatible mode.
 static bool loadNpcap() {
@@ -32,6 +37,11 @@ static bool loadNpcap() {
 	strcat_s(dir, "\\Npcap");
 	SetDllDirectoryA(dir);
 	return LoadLibraryA("wpcap.dll") != nullptr;
+}
+
+// Text mode would turn each record's '\n' into "\r\n" on the way to the backend.
+static void binaryStdout() {
+	_setmode(_fileno(stdout), _O_BINARY);
 }
 #endif
 
@@ -71,13 +81,17 @@ int main(int argc, char *argv[]) {
 		std::cerr << "sensor: Npcap not found. The sensor needs it for live capture and for reading pcap files. Install it from https://npcap.com\n";
 		return EXIT_RUNTIME_ERROR;
 	}
+	binaryStdout();
 #endif
 
 	// allow for termination/interruption 
 	const std::atomic<bool> &stop = wirewatch::installStopHandlers();
 
 	const auto *live = std::get_if<wirewatch::LiveSource>(&options.source);
-	wirewatch::RecordEmitter emitter{std::cout, options.statsIntervalSeconds,
+	// Live: the capture callback must never wait on the backend, so records are dropped and counted instead.
+	// File: nothing is lost by waiting, so replay slows to the backend's pace and stays complete.
+	wirewatch::RecordWriter writer{std::cout, live != nullptr ? wirewatch::WhenFull::Drop : wirewatch::WhenFull::Wait};
+	wirewatch::RecordEmitter emitter{writer, options.statsIntervalSeconds,
 		live != nullptr ? wirewatch::StatsClock::Ticks : wirewatch::StatsClock::PacketTime};
 	const wirewatch::PacketHandler onPacket = [&emitter](pcpp::RawPacket &raw) { emitter.onPacket(raw); };
 
@@ -91,5 +105,6 @@ int main(int argc, char *argv[]) {
 		error = wirewatch::replayPcap(std::get<wirewatch::ReplaySource>(options.source).path, onPacket, stop);
 	}
 	emitter.finish();
+	writer.stop();
 	return exitCode(error);
 }

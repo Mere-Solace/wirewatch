@@ -5,6 +5,7 @@ target_link_libraries(capture
 		core
 		PcapPlusPlus::Pcap++
 		nlohmann_json::nlohmann_json
+		Threads::Threads
 )
 
 target_sources(capture
@@ -13,6 +14,7 @@ target_sources(capture
 		pcap_replay.cxx
 		live_capture.cxx
 		record_emitter.cxx
+		record_writer.cxx
 
 	PUBLIC
 		FILE_SET HEADERS
@@ -21,5 +23,6 @@ target_sources(capture
 			pcap_replay.hxx
 			live_capture.hxx
 			record_emitter.hxx
+			record_writer.hxx
 			source.hxx
 )

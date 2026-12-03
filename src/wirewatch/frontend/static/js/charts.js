@@ -23,6 +23,7 @@ const CHARTS = [
 		series: [
 			{ label: "Kernel", color: "--bad", value: (s) => s.drops_kernel / s.interval_seconds },
 			{ label: "Interface", color: "--warn", value: (s) => s.drops_interface / s.interval_seconds },
+			{ label: "Output", color: "--accent", value: (s) => s.drops_output / s.interval_seconds },
 		],
 	},
 ];
@@ -107,7 +108,7 @@ export function drawCharts(serverStats) {
 function drawHeaderRates(latest) {
 	$("packet-rate").textContent = latest === undefined ? "-" : `${rate(latest.packets / latest.interval_seconds)}/s`;
 	$("throughput").textContent = latest === undefined ? "-" : `${bytes(latest.bytes / latest.interval_seconds)}/s`;
-	const dropped = stats.reduce((sum, s) => sum + s.drops_kernel + s.drops_interface, 0);
+	const dropped = stats.reduce((sum, s) => sum + s.drops_kernel + s.drops_interface + s.drops_output, 0);
 	$("dropped").textContent = count(dropped);
 	$("dropped").classList.toggle("bad", dropped > 0);
 }

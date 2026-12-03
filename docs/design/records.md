@@ -11,7 +11,7 @@ A record is a JSON object with a fixed set of fields. There are two kinds:
 |---|---|---|
 | wire | `packet` | one sampled packet: addresses, ports, protocol, TCP flags, lengths |
 | wire | `flow` | one bidirectional flow, emitted when it ends: bytes and packets per direction, handshake RTT, retransmissions, resets |
-| wire | `stats` | sensor counters for about one second: packets, bytes, drops, decode errors, sampled-out |
+| wire | `stats` | sensor counters for about one second: packets, bytes, drops (kernel, interface, output), decode errors, sampled-out |
 | wire | `dns` | one query matched to its response: name, type, response code, answers, response time |
 | wire | `arp` | one ARP request or reply, unsampled |
 | app | `alert` | one detection in plain language: severity, rule, device, what / why / next, evidence |

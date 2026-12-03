@@ -5,7 +5,7 @@
   "description": "Sensor counters for one interval, emitted about once a second. Counts are for the interval, not running totals.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["type", "v", "ts", "interval_seconds", "packets", "bytes", "drops_kernel", "drops_interface", "decode_errors", "sampled_out"],
+  "required": ["type", "v", "ts", "interval_seconds", "packets", "bytes", "drops_kernel", "drops_interface", "drops_output", "decode_errors", "sampled_out"],
   "properties": {
     "type": { "const": "stats" },
     "v": { "const": 1 },
@@ -15,6 +15,7 @@
     "bytes": { "type": "integer", "minimum": 0, "description": "Sum of frame_len." },
     "drops_kernel": { "type": "integer", "minimum": 0, "description": "pcap_stats ps_drop for the interval." },
     "drops_interface": { "type": "integer", "minimum": 0, "description": "pcap_stats ps_ifdrop for the interval; 0 where the platform does not report it." },
+    "drops_output": { "type": "integer", "minimum": 0, "description": "Records the sensor dropped in the interval because the reader of its output fell behind. Always 0 when replaying a file, which waits for the reader instead." },
     "decode_errors": { "type": "integer", "minimum": 0 },
     "sampled_out": { "type": "integer", "minimum": 0, "description": "Packets counted but not emitted as packet records." }
   }

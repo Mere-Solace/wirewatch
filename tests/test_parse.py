@@ -11,7 +11,7 @@ from wirewatch.records import WireRecord
 RECORDS: list[WireRecord] = [
 	make_packet(cap_len=60),
 	make_flow(),
-	make_stats(drops_kernel=3, drops_interface=2, decode_errors=1),
+	make_stats(drops_kernel=3, drops_interface=2, drops_output=4, decode_errors=1),
 	make_dns(),
 	make_arp(),
 ]
