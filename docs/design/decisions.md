@@ -12,7 +12,7 @@ These are settled for the current milestones. A PR that conflicts with one of th
 ## Sensor
 
 - **CLI:** `sensor --interface NAME` or `sensor --read FILE`, where `FILE` is a pcap or pcapng file, with optional `--sample N` and `--stats-interval SECONDS`. It runs until stopped: at the end of the file on `--read`, or when stdin closes or Ctrl+C is pressed on a live capture. There are no max packets or timeout arguments.
-- **Sampling:** none until flows exist. After that, the sensor emits 1 in N packets with `--sample N` and counts the skipped ones in `stats.sampled_out`. Flows, stats, DNS and ARP always see every packet.
+- **Sampling:** the sensor emits 1 in N packets with `--sample N` (default 1, every packet) and counts the skipped ones in `stats.sampled_out`. Flows, stats, DNS and ARP always see every packet. The app passes `--sample` through from its own flag of the same name.
 - **Pcap replay:** the sensor reads pcap files. The lab generator writes pcaps into `testdata/` and the app replays them with `--read`. This is also the fallback if live capture fails during the demo.
 
 ## App

@@ -47,3 +47,13 @@ def test_a_sensor_error_raises_with_what_to_check(tmp_path: Path, monkeypatch: p
 def test_exactly_one_source_is_required() -> None:
 	with pytest.raises(ValueError, match="exactly one"):
 		_ = list(read_records())
+
+
+def test_sample_every_is_passed_to_the_sensor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	args_file = tmp_path / "args.json"
+	script = tmp_path / "sensor"
+	_ = script.write_text(f"#!{sys.executable}\nimport json, sys\njson.dump(sys.argv[1:], open({str(args_file)!r}, 'w'))\n")
+	script.chmod(script.stat().st_mode | stat.S_IXUSR)
+	monkeypatch.setenv("WIREWATCH_SENSOR", str(script))
+	_ = list(read_records(pcap=tmp_path / "x.pcap", sample_every=10))
+	assert json.loads(args_file.read_text()) == ["--read", str(tmp_path / "x.pcap"), "--sample", "10"]
