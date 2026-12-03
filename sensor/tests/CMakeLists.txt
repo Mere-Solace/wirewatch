@@ -8,10 +8,12 @@ target_sources(sensor_tests
 		test_dns.cxx
 		test_dns_decode.cxx
 		test_dns_tracker.cxx
+		test_frame_check.cxx
 		test_main.cxx
 		test_packet.cxx
 		test_packet_decode.cxx
 		test_record_emitter.cxx
+		test_stats.cxx
 		test_timestamp.cxx
 )
 

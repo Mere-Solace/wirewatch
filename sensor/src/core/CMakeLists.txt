@@ -14,8 +14,10 @@ target_sources(core
 		dns.cxx
 		dns_decode.cxx
 		dns_tracker.cxx
+		frame_check.cxx
 		packet.cxx
 		packet_decode.cxx
+		stats.cxx
 		
 	PUBLIC
 	FILE_SET HEADERS
@@ -25,7 +27,9 @@ target_sources(core
 			dns.hxx
 			dns_decode.hxx
 			dns_tracker.hxx
+			frame_check.hxx
 			packet.hxx
 			packet_decode.hxx
+			stats.hxx
 			timestamp.hxx
 )
