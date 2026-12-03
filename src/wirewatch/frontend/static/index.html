@@ -167,6 +167,21 @@
 				</div>
 			</section>
 		</div>
+
+		<section class="panel span-12 packets-panel" aria-labelledby="packet-list-heading">
+			<header class="panel-head">
+				<h2 id="packet-list-heading">Packets</h2>
+				<span id="packet-list-held" class="held" hidden></span>
+				<span id="packet-list-sampled" class="now mono" hidden></span>
+			</header>
+			<div id="packet-list-scroll" class="table-scroll" hidden>
+				<table class="packet-table">
+					<thead><tr><th>Time</th><th>Source</th><th>Destination</th><th>Proto</th><th class="num">Src port</th><th class="num">Dst port</th><th>Flags</th><th class="num">Length</th></tr></thead>
+					<tbody id="packet-list-rows"></tbody>
+				</table>
+			</div>
+			<p id="no-packets" class="empty">No packets yet. They appear as soon as the sensor sees traffic.</p>
+		</section>
 	</main>
 
 	<div id="toasts" class="toasts" aria-live="polite"></div>

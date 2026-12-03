@@ -15,6 +15,13 @@
 	--ok: #2e7d32;
 	--warn: #a35f00;
 	--bad: #c62828;
+	/* protocol swatches in the packet list: dataviz reference categorical slots 1-3, which pass the all-pairs
+	   colorblind checks in both themes, and a neutral gray for the rest. The light orange and aqua sit below 3:1 on
+	   the panel, which the protocol name printed beside every swatch makes up for. */
+	--proto-tcp: #257de0;
+	--proto-udp: #f47230;
+	--proto-icmp: #00b894;
+	--proto-other: #8a9099;
 	/* heat scale for the conversation map: one hue, light to dark as the rate rises (dataviz reference blue ramp,
 	   steps 100-700). heat-0 is a quiet tile. Each step names the ink that stays readable on it. */
 	--heat-0: #e3e6eb; --heat-ink-0: #1b1f24;
@@ -43,6 +50,11 @@
 	--ok: #5cb85c;
 	--warn: #e0a030;
 	--bad: #ef5350;
+	/* the same protocol hues stepped for the dark surface; all clear 3:1 on it */
+	--proto-tcp: #338ced;
+	--proto-udp: #e76624;
+	--proto-icmp: #00a888;
+	--proto-other: #6b737d;
 	/* dark: the same ramp reversed, so a quiet tile recedes into the dark surface and a busy one stands out */
 	--heat-0: #23272d; --heat-ink-0: #c9ced5;
 	--heat-1: #0d366b; --heat-ink-1: #e2e5e9;
@@ -67,6 +79,11 @@
 		--ok: #5cb85c;
 		--warn: #e0a030;
 		--bad: #ef5350;
+		/* the same protocol hues stepped for the dark surface; all clear 3:1 on it */
+		--proto-tcp: #338ced;
+		--proto-udp: #e76624;
+		--proto-icmp: #00a888;
+		--proto-other: #6b737d;
 		/* dark: the same ramp reversed, so a quiet tile recedes into the dark surface and a busy one stands out */
 		--heat-0: #23272d; --heat-ink-0: #c9ced5;
 		--heat-1: #0d366b; --heat-ink-1: #e2e5e9;
@@ -114,6 +131,7 @@ dd { margin: 0; }
 .chart-panel { align-self: stretch; }
 .span-5 { grid-column: span 5; }
 .span-7 { grid-column: span 7; }
+.span-12 { grid-column: 1 / -1; }
 @media (max-width: 1000px) {
 	.span-4, .span-5, .span-7 { grid-column: 1 / -1; }
 }
@@ -208,6 +226,22 @@ tbody tr:last-child td { border-bottom: 0; }
 #alert-rows tr[aria-current="true"] { background: var(--accent-soft); }
 #alert-rows tr[aria-current="true"] td:first-child { border-left-color: var(--accent); }
 #alert-rows tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* ---- packet list: about 12 rows tall, scrolling inside the panel ---- */
+/* new rows go in above the visible ones. Scroll anchoring would scroll down to keep the visible rows still, which the
+   list would read as the user scrolling away, and it would then hold every new row. */
+.packets-panel .table-scroll { max-height: 420px; overflow-anchor: none; }
+.packet-table td { white-space: nowrap; }
+.packet-table td.addr { white-space: normal; overflow-wrap: anywhere; }  /* an IPv6 address wraps rather than widening the table */
+/* every first cell carries the bar's width, so a marked row never shifts its text */
+#packet-list-rows td:first-child { border-left: 3px solid transparent; }
+#packet-list-rows tr.reset td:first-child { border-left-color: var(--bad); }
+.flags-reset { color: var(--bad); font-weight: 600; }
+.swatch { display: inline-block; width: 9px; height: 9px; margin-right: 6px; vertical-align: baseline; }
+.proto-tcp { background: var(--proto-tcp); }
+.proto-udp { background: var(--proto-udp); }
+.proto-icmp { background: var(--proto-icmp); }
+.proto-other { background: var(--proto-other); }
 
 .sev-CRITICAL { color: var(--bad); font-weight: 600; }
 .sev-HIGH { color: var(--bad); }

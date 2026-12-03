@@ -8,8 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 import wirewatch.frontend.server as server_module
-from builders import make_stats  # pyright: ignore[reportImplicitRelativeImport] -- pytest puts tests/ on sys.path; tests/ is not a package
-from wirewatch.records import Alert, Conversation, Health, Stats
+from builders import make_packet, make_stats  # pyright: ignore[reportImplicitRelativeImport] -- pytest puts tests/ on sys.path; tests/ is not a package
+from wirewatch.records import Alert, Conversation, Health, Packet, Stats
 
 
 def make_alert(ts: float = 100.0) -> Alert:
@@ -64,7 +64,16 @@ def get_state(client: TestClient) -> dict[str, object]:
 
 def test_state_is_empty_before_any_records(server: tuple[ModuleType, TestClient]) -> None:
 	_, client = server
-	assert get_state(client) == {"health": None, "alerts": [], "conversations": [], "packets": [], "stats": [], "packet_total": 0}
+	assert get_state(client) == {
+		"health": None,
+		"alerts": [],
+		"conversations": [],
+		"packets": [],
+		"packets_added": 0,
+		"stats": [],
+		"packet_total": 0,
+		"sample_every": 1,
+	}
 
 
 def test_state_returns_every_record_kind(server: tuple[ModuleType, TestClient]) -> None:
@@ -106,6 +115,22 @@ def test_packet_total_counts_stats_that_dropped_off(server: tuple[ModuleType, Te
 		module.add_stats(make_stats(ts=float(i), packets=10))
 
 	assert get_state(client)["packet_total"] == (module.STATS_KEPT + 5) * 10
+
+
+def test_packets_added_counts_packets_that_dropped_off(server: tuple[ModuleType, TestClient]) -> None:
+	module, client = server
+	for _ in range(module.RECENT + 5):
+		module.add_packet(make_packet())  # identical packets still count one each
+
+	state = get_state(client)
+	assert len(cast(list[Packet], state["packets"])) == module.RECENT
+	assert state["packets_added"] == module.RECENT + 5
+
+
+def test_state_carries_the_sampling_rate(server: tuple[ModuleType, TestClient]) -> None:
+	module, client = server
+	module.set_sample_every(100)
+	assert get_state(client)["sample_every"] == 100
 
 
 def test_page_static_files_and_unknown_path(server: tuple[ModuleType, TestClient]) -> None:

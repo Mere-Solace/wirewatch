@@ -5,6 +5,7 @@ import { drawAlerts } from "./js/alerts.js";
 import { drawCharts, rebuildCharts } from "./js/charts.js";
 import { $, count, dateTime } from "./js/format.js";
 import { drawConversations } from "./js/conversations.js";
+import { drawPackets } from "./js/packets.js";
 import { drawHealth } from "./js/panels.js";
 
 const POLL_MS = 1000;
@@ -76,6 +77,7 @@ async function refresh() {
 		drawAlerts(state.alerts);
 		drawHealth(state.health);
 		drawConversations(state.conversations);
+		drawPackets(state.packets, state.packets_added, state.sample_every, state.packet_total);
 	} catch (error) {
 		console.error(
 			"Could not draw the latest /api/state, probably because a record has an unexpected shape. "
