@@ -4,6 +4,7 @@
 #include <mutex>
 
 #include <dns_tracker.hxx>
+#include <flow_table.hxx>
 #include <stats.hxx>
 
 namespace pcpp {
@@ -18,8 +19,9 @@ namespace wirewatch {
 	// for a live capture, so an interval ends even when no packets arrive.
 	enum class StatsClock : std::uint8_t { PacketTime, Ticks };
 
-	// Turns captured frames into wire records (packet, arp, dns, stats) and pushes each to writer as one line of JSON.
-	// Holds DNS queries until their response or timeout, so a dns record is written with the frame that completes it.
+	// Turns captured frames into wire records (packet, arp, dns, flow, stats) and pushes each to writer as one line of
+	// JSON. Holds DNS queries until their response or timeout, and flows until they end, so each of those is written
+	// with the frame or tick that completes it; finish() writes every flow still open.
 	// Stats records carry the writer's dropped lines as drops_output. Safe to call from two threads; lines never
 	// interleave. writer must outlive the emitter.
 	class RecordEmitter {
@@ -32,10 +34,12 @@ namespace wirewatch {
 		// record for every interval the frame's timestamp closes.
 		void onPacket(pcpp::RawPacket &raw);
 
-		// With Ticks, writes a stats record for every interval nowTs closes; with PacketTime, does nothing.
+		// With Ticks, writes the flows idle as of nowTs and a stats record for every interval nowTs closes; with
+		// PacketTime, does nothing.
 		void onTick(double nowTs, const DropCounters &drops);
 
-		// Writes the stats record for the interval in progress. Call once, after the last onPacket.
+		// Writes every flow still open, then the stats record for the interval in progress. Call once, after the last
+		// onPacket.
 		void finish();
 
 	private:
@@ -43,6 +47,7 @@ namespace wirewatch {
 		RecordWriter &writer_;
 		StatsClock clock_;
 		DnsTracker dns_;
+		FlowTable flows_;
 		StatsCounter stats_;
 	};
 

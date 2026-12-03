@@ -51,14 +51,19 @@ namespace {
 		return matching;
 	}
 
-	std::vector<nlohmann::json> withoutStats(const std::vector<nlohmann::json> &records) {
+	std::vector<nlohmann::json> without(const std::vector<nlohmann::json> &records, const std::string_view type) {
 		std::vector<nlohmann::json> kept;
 		for (const nlohmann::json &record : records) {
-			if (record.at("type") != "stats") {
+			if (record.at("type").get<std::string>() != type) {
 				kept.push_back(record);
 			}
 		}
 		return kept;
+	}
+
+	// Stats and flows have tests of their own; most tests here look at the other records.
+	std::vector<nlohmann::json> withoutStatsOrFlows(const std::vector<nlohmann::json> &records) {
+		return without(without(records, "stats"), "flow");
 	}
 
 	// Feeds each frame to one emitter at its time, finishes it, and returns every record written.
@@ -75,9 +80,9 @@ namespace {
 		return lines(out.str());
 	}
 
-	// The records written, stats left out.
+	// The records written, stats and flows left out.
 	std::vector<nlohmann::json> emit(const std::vector<std::pair<timespec, Bytes>> &timedFrames) {
-		return withoutStats(emitAll(timedFrames));
+		return withoutStatsOrFlows(emitAll(timedFrames));
 	}
 
 	std::vector<nlohmann::json> replayFixture(const char *name) {
@@ -115,7 +120,7 @@ namespace {
 
 TEST_CASE("replaying the handshake fixture writes one packet record per packet, UDP included") {
 	// The UDP packet is DNS with no question, so it gives a packet record and no dns record.
-	const std::vector<nlohmann::json> records = withoutStats(replayFixture("tcp_handshake.pcap"));
+	const std::vector<nlohmann::json> records = withoutStatsOrFlows(replayFixture("tcp_handshake.pcap"));
 	REQUIRE(records.size() == 5);
 	for (const nlohmann::json &record : records) {
 		CHECK(record.at("type") == "packet");
@@ -209,7 +214,7 @@ TEST_CASE("replaying a file writes stats whose packets add up to every frame in 
 
 TEST_CASE("stats intervals follow packet timestamps, with a record for an interval that had none") {
 	const Bytes ping = concat({ethernet(ETHERTYPE_IPV4), ipv4(IPPROTO_ICMP_, 8), icmpEchoRequest()});
-	const std::vector<nlohmann::json> records = emitAll({{CAPTURE_TIME, ping}, {after(2), ping}});
+	const std::vector<nlohmann::json> records = without(emitAll({{CAPTURE_TIME, ping}, {after(2), ping}}), "flow");
 	REQUIRE(records.size() == 5);
 	CHECK(records[0].at("type") == "packet");
 	CHECK(records[1].at("type") == "stats");
@@ -276,4 +281,48 @@ TEST_CASE("a reader that stops reading raises drops_output while capture keeps r
 	REQUIRE(stats.size() == 1);
 	CHECK(stats[0].at("packets") == 1 + CAPACITY + LOST); // every frame is counted, written or not
 	CHECK(stats[0].at("drops_output") == LOST);
+}
+
+TEST_CASE("replaying the handshake fixture writes one tcp and one udp flow, before the last stats record") {
+	const std::vector<nlohmann::json> records = replayFixture("tcp_handshake.pcap");
+	const std::vector<nlohmann::json> flows = ofType(records, "flow");
+	REQUIRE(flows.size() == 2);
+	// Both are still open at the end of the file; flush() lists them by last packet, oldest first.
+	const nlohmann::json &dns = flows[0];
+	CHECK(dns.at("proto") == "udp");
+	CHECK(dns.at("dst_port") == 53);
+	CHECK(dns.at("orig_packets") == 1);
+	const nlohmann::json &web = flows[1];
+	CHECK(web.at("proto") == "tcp");
+	CHECK(web.at("src_ip") == "192.0.2.10");
+	CHECK(web.at("src_port") == 50000);
+	CHECK(web.at("dst_port") == 80);
+	CHECK(web.at("orig_packets") == 3);
+	CHECK(web.at("resp_packets") == 1);
+	CHECK(web.at("handshake_rtt_ms").get<double>() == doctest::Approx(1250.0));
+	CHECK(web.at("end_reason") == "shutdown"); // only the client sent a FIN
+	CHECK(records.back().at("type") == "stats");
+}
+
+TEST_CASE("replaying the same file twice gives identical flow records") {
+	CHECK(ofType(replayFixture("tcp_handshake.pcap"), "flow") == ofType(replayFixture("tcp_handshake.pcap"), "flow"));
+	CHECK(ofType(replayFixture("pcap/dns_failures.pcap"), "flow") == ofType(replayFixture("pcap/dns_failures.pcap"), "flow"));
+}
+
+TEST_CASE("a flow that ends on a packet is written right after that packet's record") {
+	const auto segment = [](const std::uint8_t flags, const bool fromClient) {
+		const Ipv4Options direction = fromClient ? Ipv4Options{} : Ipv4Options{.src = SERVER_IPV4, .dst = CLIENT_IPV4};
+		return concat({ethernet(ETHERTYPE_IPV4), ipv4(IPPROTO_TCP_, TCP_HEADER_LEN, direction),
+			fromClient ? tcp(CLIENT_PORT, 443, flags) : tcp(443, CLIENT_PORT, flags)});
+	};
+	constexpr std::uint8_t RST = 0x04;
+	const std::vector<nlohmann::json> records = without(emitAll({
+		{CAPTURE_TIME, segment(SYN, true)},
+		{after(1), segment(RST | ACK, false)},
+	}), "stats");
+	REQUIRE(records.size() == 3);
+	CHECK(records[1].at("type") == "packet");
+	CHECK(records[2].at("type") == "flow");
+	CHECK(records[2].at("end_reason") == "rst");
+	CHECK(records[2].at("resets") == 1);
 }

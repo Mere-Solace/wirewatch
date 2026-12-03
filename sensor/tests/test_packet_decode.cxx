@@ -1,3 +1,4 @@
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 
@@ -21,7 +22,16 @@ namespace {
 		pcpp::RawPacket raw{frame.data(), capLen, CAPTURE_TIME, false};
 		raw.setRawData(frame.data(), capLen, CAPTURE_TIME, pcpp::LINKTYPE_ETHERNET, frameLength);
 		const pcpp::Packet packet{&raw};
-		return wirewatch::decodePacket(packet);
+		const std::optional<wirewatch::ParsedPacket> parsed = wirewatch::parsePacket(packet);
+		return parsed ? std::optional{parsed->record} : std::nullopt;
+	}
+
+	std::optional<wirewatch::ParsedPacket> parse(const Bytes &frame, int frameLength = -1) {
+		const int capLen = static_cast<int>(frame.size());
+		pcpp::RawPacket raw{frame.data(), capLen, CAPTURE_TIME, false};
+		raw.setRawData(frame.data(), capLen, CAPTURE_TIME, pcpp::LINKTYPE_ETHERNET, frameLength);
+		const pcpp::Packet packet{&raw};
+		return wirewatch::parsePacket(packet);
 	}
 
 	Bytes ipv4Tcp(std::uint8_t flags) {
@@ -120,4 +130,35 @@ TEST_CASE("a tunneled packet reports the outer IP header") {
 	CHECK(record->srcIp == "10.0.0.1");
 	CHECK(record->proto == Proto::Other);
 	CHECK_FALSE(record->srcPort.has_value());
+}
+
+TEST_CASE("a TCP packet carries its sequence number, payload length and flags for flow tracking") {
+	constexpr std::size_t PAYLOAD = 10;
+	const Bytes frame = concat({ethernet(ETHERTYPE_IPV4), ipv4(IPPROTO_TCP_, TCP_HEADER_LEN + PAYLOAD),
+		tcp(51234, 443, SYN | ACK), Bytes(PAYLOAD, 0)});
+	const auto parsed = parse(frame);
+	REQUIRE(parsed.has_value());
+	REQUIRE(parsed->tcp.has_value());
+	CHECK(parsed->tcp->seq == 1); // what frames::tcp writes
+	CHECK(parsed->tcp->payloadLen == PAYLOAD);
+	CHECK(parsed->tcp->syn);
+	CHECK(parsed->tcp->ack);
+	CHECK_FALSE(parsed->tcp->fin);
+	CHECK_FALSE(parsed->tcp->rst);
+}
+
+TEST_CASE("TCP payload length comes from the IP header, so a frame captured short still reports it") {
+	constexpr std::size_t PAYLOAD = 1000;
+	const Bytes headers = concat({ethernet(ETHERTYPE_IPV4), ipv4(IPPROTO_TCP_, TCP_HEADER_LEN + PAYLOAD),
+		tcp(51234, 443, ACK)});
+	const auto parsed = parse(headers, static_cast<int>(headers.size() + PAYLOAD)); // only the headers captured
+	REQUIRE(parsed.has_value());
+	REQUIRE(parsed->tcp.has_value());
+	CHECK(parsed->tcp->payloadLen == PAYLOAD);
+}
+
+TEST_CASE("only TCP packets carry a TCP segment") {
+	const auto parsed = parse(concat({ethernet(ETHERTYPE_IPV4), ipv4(IPPROTO_UDP_, 8), udp(5353, 53)}));
+	REQUIRE(parsed.has_value());
+	CHECK_FALSE(parsed->tcp.has_value());
 }

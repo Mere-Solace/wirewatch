@@ -1,6 +1,7 @@
 #include "record_emitter.hxx"
 
 #include <cstdint>
+#include <vector>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -14,6 +15,8 @@
 #include <dns.hxx>
 #include <dns_decode.hxx>
 #include <dns_tracker.hxx>
+#include <flow.hxx>
+#include <flow_table.hxx>
 #include <frame_check.hxx>
 #include <packet.hxx>
 #include <packet_decode.hxx>
@@ -42,6 +45,12 @@ namespace wirewatch {
 			writer.pushReserved(line(record));
 		}
 
+		void writeFlows(RecordWriter &writer, const std::vector<FlowRecord> &flows) {
+			for (const FlowRecord &flow : flows) {
+				write(writer, flow);
+			}
+		}
+
 		void writeClosedIntervals(RecordWriter &writer, StatsCounter &stats, const double nowTs, DropCounters drops) {
 			drops.output = writer.dropped();
 			while (const std::optional<StatsRecord> record = stats.rollover(nowTs, drops)) {
@@ -67,8 +76,9 @@ namespace wirewatch {
 			stats_.onDecodeError();
 		}
 
-		if (const std::optional<PacketRecord> record = decodePacket(packet)) {
-			write(writer_, *record);
+		if (const std::optional<ParsedPacket> parsed = parsePacket(packet)) {
+			write(writer_, parsed->record);
+			writeFlows(writer_, flows_.update(*parsed));
 		}
 		if (const std::optional<ArpRecord> record = decodeArp(packet)) {
 			write(writer_, *record);
@@ -81,6 +91,7 @@ namespace wirewatch {
 		for (const DnsRecord &unanswered : dns_.expire(ts)) {
 			write(writer_, unanswered);
 		}
+		writeFlows(writer_, flows_.expire(ts));
 	}
 
 	void RecordEmitter::onTick(const double nowTs, const DropCounters &drops) {
@@ -88,11 +99,13 @@ namespace wirewatch {
 			return;
 		}
 		const std::scoped_lock lock{mutex_};
+		writeFlows(writer_, flows_.expire(nowTs));
 		writeClosedIntervals(writer_, stats_, nowTs, drops);
 	}
 
 	void RecordEmitter::finish() {
 		const std::scoped_lock lock{mutex_};
+		writeFlows(writer_, flows_.flush());
 		if (const std::optional<StatsRecord> record = stats_.finish()) {
 			writeStats(writer_, *record);
 		}

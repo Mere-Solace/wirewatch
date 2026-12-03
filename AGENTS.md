@@ -26,7 +26,7 @@ If a rule blocks the task, say so to the user. Do not work around it or weaken i
 
 ```
 sensor (C++ subprocess, needs capture privileges)
-  └─ NDJSON on stdout: packet, dns, arp and stats now; flow planned
+  └─ NDJSON on stdout: packet, dns, arp, flow and stats
        └─ wirewatch.backend.sensor.read_records()  (Python generator, one record per line)
             └─ analysis/: metrics and detectors, pure functions of the records
                  └─ frontend/: local dashboard

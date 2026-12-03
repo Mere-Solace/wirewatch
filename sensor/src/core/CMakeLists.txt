@@ -14,6 +14,8 @@ target_sources(core
 		dns.cxx
 		dns_decode.cxx
 		dns_tracker.cxx
+		flow.cxx
+		flow_table.cxx
 		frame_check.cxx
 		packet.cxx
 		packet_decode.cxx
@@ -27,6 +29,8 @@ target_sources(core
 			dns.hxx
 			dns_decode.hxx
 			dns_tracker.hxx
+			flow.hxx
+			flow_table.hxx
 			frame_check.hxx
 			packet.hxx
 			packet_decode.hxx
