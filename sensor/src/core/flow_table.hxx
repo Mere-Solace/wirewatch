@@ -26,7 +26,9 @@ namespace wirewatch {
 		static constexpr double UDP_IDLE_SECONDS = 30.0;
 		static constexpr double OTHER_IDLE_SECONDS = 30.0; // icmp and anything else; same as udp
 		static constexpr double UNANSWERED_SYN_SECONDS = 5.0; // a tcp flow whose responder never sent a packet
-		static constexpr double MAX_AGE_SECONDS = 300.0;
+		// Short so a long connection reaches the dashboard while it lasts: a flow is only written when it ends, and
+		// issue #32's 300 s left a video stream off the conversation list for five minutes. Starting guess.
+		static constexpr double MAX_AGE_SECONDS = 10.0;
 		static constexpr std::size_t MAX_FLOWS = 100'000;
 		// Starting guess: how long packets of a connection that ended in fin or rst are ignored instead of starting
 		// a new flow, e.g. the last ACK after both FINs. A SYN without ACK still starts a new flow at once.
