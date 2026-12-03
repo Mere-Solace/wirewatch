@@ -9,7 +9,7 @@ A record is a JSON object with a fixed set of fields. There are two kinds:
 
 | Kind | `type` | What it is |
 |---|---|---|
-| wire | `packet` | one sampled packet: addresses, ports, protocol, TCP flags, lengths |
+| wire | `packet` | one sampled packet: addresses, ports, protocol, TCP flags, lengths, and the `flow_id` of the flow it is counted in |
 | wire | `flow` | one bidirectional flow, emitted when it ends: bytes and packets per direction, handshake RTT, retransmissions, resets |
 | wire | `stats` | sensor counters for about one second: packets, bytes, drops (kernel, interface, output), decode errors, sampled-out |
 | wire | `dns` | one query matched to its response: name, type, response code, answers, response time |

@@ -4,6 +4,7 @@
 #include <ctime>
 #include <filesystem>
 #include <optional>
+#include <set>
 #include <ostream>
 #include <sstream>
 #include <string>
@@ -386,4 +387,19 @@ TEST_CASE("sampling picks the same packets on every replay") {
 	const std::vector<nlohmann::json> first = sampled();
 	CHECK(first.size() == 12); // 24 frames, 1 in 2
 	CHECK(first == sampled());
+}
+
+TEST_CASE("every packet record names exactly one flow record written in the same replay") {
+	for (const char *fixture : {"tcp_handshake.pcap", "pcap/dns_failures.pcap", "pcap/arp_spoof.pcap"}) {
+		CAPTURE(fixture);
+		const std::vector<nlohmann::json> records = replayFixture(fixture);
+		std::multiset<std::string> flowIds;
+		for (const nlohmann::json &flow : ofType(records, "flow")) {
+			flowIds.insert(flow.at("flow_id").get<std::string>());
+		}
+		for (const nlohmann::json &packet : ofType(records, "packet")) {
+			REQUIRE(packet.at("flow_id").is_string());
+			CHECK(flowIds.count(packet.at("flow_id").get<std::string>()) == 1);
+		}
+	}
 }

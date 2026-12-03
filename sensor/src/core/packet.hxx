@@ -25,6 +25,8 @@ namespace wirewatch {
 		std::optional<std::string> tcpFlags; // set flags in FSRPAUEC order, e.g. "SA"; empty unless proto is Tcp
 		std::uint32_t frameLen{}; // bytes on the wire
 		std::uint32_t capLen{}; // bytes captured, at most frameLen
+		// The flow record this packet is counted in; empty for a packet trailing a connection that already ended
+		std::optional<std::string> flowId;
 
 		bool operator==(const PacketRecord &) const = default;
 	};

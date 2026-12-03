@@ -65,6 +65,7 @@ namespace wirewatch {
 			{"tcp_flags", record.tcpFlags},
 			{"frame_len", record.frameLen},
 			{"cap_len", record.capLen},
+			{"flow_id", record.flowId},
 		};
 	}
 
@@ -83,6 +84,7 @@ namespace wirewatch {
 		json.at("tcp_flags").get_to(record.tcpFlags);
 		json.at("frame_len").get_to(record.frameLen);
 		json.at("cap_len").get_to(record.capLen);
+		json.at("flow_id").get_to(record.flowId);
 	}
 
 } // namespace wirewatch

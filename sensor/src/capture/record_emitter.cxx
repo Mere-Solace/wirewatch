@@ -4,6 +4,7 @@
 #include <vector>
 #include <mutex>
 #include <optional>
+#include <utility>
 #include <string>
 
 #include <nlohmann/json.hpp>
@@ -77,14 +78,16 @@ namespace wirewatch {
 			stats_.onDecodeError();
 		}
 
-		if (const std::optional<ParsedPacket> parsed = parsePacket(packet)) {
+		if (std::optional<ParsedPacket> parsed = parsePacket(packet)) {
+			FlowUpdate flow = flows_.update(*parsed);
+			parsed->record.flowId = std::move(flow.flowId);
 			// A counter, not a random draw, so replaying a file samples the same packets every time.
 			if (ipPackets_++ % sampleEvery_ == 0) {
 				write(writer_, parsed->record);
 			} else {
 				stats_.onSampledOut();
 			}
-			writeFlows(writer_, flows_.update(*parsed));
+			writeFlows(writer_, flow.ended);
 		}
 		if (const std::optional<ArpRecord> record = decodeArp(packet)) {
 			write(writer_, *record);

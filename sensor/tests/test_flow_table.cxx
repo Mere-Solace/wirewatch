@@ -73,7 +73,7 @@ namespace {
 	std::vector<FlowRecord> run(FlowTable &table, const std::vector<ParsedPacket> &packets) {
 		std::vector<FlowRecord> ended;
 		for (const ParsedPacket &packet : packets) {
-			for (FlowRecord &flow : table.update(packet)) {
+			for (FlowRecord &flow : table.update(packet).ended) {
 				ended.push_back(flow);
 			}
 		}
@@ -142,13 +142,13 @@ TEST_CASE("a flow ends with fin once both sides send a FIN, and its last ACK sta
 	packets.push_back(tcp(true, START + 1, {.ack = true, .fin = true}, CLIENT_ISN + 1));
 	std::vector<FlowRecord> ended;
 	for (const ParsedPacket &packet : packets) {
-		CHECK(table.update(packet).empty());
+		CHECK(table.update(packet).ended.empty());
 	}
-	ended = table.update(tcp(false, START + 1.01, {.ack = true, .fin = true}, SERVER_ISN + 1));
+	ended = table.update(tcp(false, START + 1.01, {.ack = true, .fin = true}, SERVER_ISN + 1)).ended;
 	REQUIRE(ended.size() == 1);
 	CHECK(ended[0].endReason == FlowEndReason::Fin);
 	CHECK(ended[0].respPackets == 2); // the closing FIN is counted
-	CHECK(table.update(tcp(true, START + 1.02, {.ack = true}, CLIENT_ISN + 2)).empty());
+	CHECK(table.update(tcp(true, START + 1.02, {.ack = true}, CLIENT_ISN + 2)).ended.empty());
 	CHECK(table.openCount() == 0);
 }
 
@@ -167,9 +167,9 @@ TEST_CASE("a new SYN on a closed 5-tuple starts a new flow at once, with a new i
 TEST_CASE("an RST ends the flow with rst and counts as a reset") {
 	FlowTable table;
 	for (const ParsedPacket &packet : handshake()) {
-		CHECK(table.update(packet).empty());
+		CHECK(table.update(packet).ended.empty());
 	}
-	const std::vector<FlowRecord> ended = table.update(tcp(false, START + 2, {.ack = true, .rst = true}, SERVER_ISN + 1));
+	const std::vector<FlowRecord> ended = table.update(tcp(false, START + 2, {.ack = true, .rst = true}, SERVER_ISN + 1)).ended;
 	REQUIRE(ended.size() == 1);
 	CHECK(ended[0].endReason == FlowEndReason::Rst);
 	CHECK(ended[0].resets == 1);
@@ -206,9 +206,9 @@ TEST_CASE("retransmission tracking survives the sequence number wrapping around"
 TEST_CASE("idle flows end on expire, each after its own protocol's timeout") {
 	FlowTable table;
 	for (const ParsedPacket &packet : handshake()) {
-		CHECK(table.update(packet).empty());
+		CHECK(table.update(packet).ended.empty());
 	}
-	CHECK(table.update(dnsQuery(START)).empty());
+	CHECK(table.update(dnsQuery(START)).ended.empty());
 
 	CHECK(table.expire(START + FlowTable::UDP_IDLE_SECONDS - 1).empty());
 	const std::vector<FlowRecord> udpEnded = table.expire(START + FlowTable::UDP_IDLE_SECONDS + 1);
@@ -224,8 +224,8 @@ TEST_CASE("idle flows end on expire, each after its own protocol's timeout") {
 
 TEST_CASE("a SYN nobody answers ends after the short unanswered timeout") {
 	FlowTable table;
-	CHECK(table.update(tcp(true, START, {.syn = true}, CLIENT_ISN)).empty());
-	CHECK(table.update(tcp(true, START + 1, {.syn = true}, CLIENT_ISN)).empty()); // the SYN retried
+	CHECK(table.update(tcp(true, START, {.syn = true}, CLIENT_ISN)).ended.empty());
+	CHECK(table.update(tcp(true, START + 1, {.syn = true}, CLIENT_ISN)).ended.empty()); // the SYN retried
 	const std::vector<FlowRecord> ended = table.expire(START + 1 + FlowTable::UNANSWERED_SYN_SECONDS);
 	REQUIRE(ended.size() == 1);
 	CHECK(ended[0].origPackets == 2);
@@ -235,7 +235,7 @@ TEST_CASE("a SYN nobody answers ends after the short unanswered timeout") {
 
 TEST_CASE("expire looks at most once per interval") {
 	FlowTable table;
-	CHECK(table.update(dnsQuery(START)).empty());
+	CHECK(table.update(dnsQuery(START)).ended.empty());
 	CHECK(table.expire(START + FlowTable::UDP_IDLE_SECONDS - 0.5).empty());
 	// due now, but within EXPIRE_INTERVAL_SECONDS of the last look
 	CHECK(table.expire(START + FlowTable::UDP_IDLE_SECONDS).empty());
@@ -244,10 +244,10 @@ TEST_CASE("expire looks at most once per interval") {
 
 TEST_CASE("a flow reaching the maximum age ends as active and the packet starts its successor") {
 	FlowTable table;
-	CHECK(table.update(dnsQuery(START)).empty());
-	CHECK(table.update(dnsQuery(START + FlowTable::MAX_AGE_SECONDS / 2)).empty());
+	CHECK(table.update(dnsQuery(START)).ended.empty());
+	CHECK(table.update(dnsQuery(START + FlowTable::MAX_AGE_SECONDS / 2)).ended.empty());
 	const ParsedPacket late = udp("10.0.0.53", 53, "10.0.0.1", CLIENT_PORT, START + FlowTable::MAX_AGE_SECONDS);
-	const std::vector<FlowRecord> aged = table.update(late);
+	const std::vector<FlowRecord> aged = table.update(late).ended;
 	REQUIRE(aged.size() == 1);
 	CHECK(aged[0].endReason == FlowEndReason::Active);
 	CHECK(aged[0].origPackets == 2);
@@ -263,10 +263,10 @@ TEST_CASE("a flow reaching the maximum age ends as active and the packet starts 
 
 TEST_CASE("a full table evicts the flow whose last packet is oldest, as idle") {
 	FlowTable table{2};
-	CHECK(table.update(udp("10.0.0.1", 1, "10.0.0.9", 9, START)).empty());
-	CHECK(table.update(udp("10.0.0.2", 2, "10.0.0.9", 9, START + 1)).empty());
-	CHECK(table.update(udp("10.0.0.1", 1, "10.0.0.9", 9, START + 2)).empty()); // the first is now the newest
-	const std::vector<FlowRecord> evicted = table.update(udp("10.0.0.3", 3, "10.0.0.9", 9, START + 3));
+	CHECK(table.update(udp("10.0.0.1", 1, "10.0.0.9", 9, START)).ended.empty());
+	CHECK(table.update(udp("10.0.0.2", 2, "10.0.0.9", 9, START + 1)).ended.empty());
+	CHECK(table.update(udp("10.0.0.1", 1, "10.0.0.9", 9, START + 2)).ended.empty()); // the first is now the newest
+	const std::vector<FlowRecord> evicted = table.update(udp("10.0.0.3", 3, "10.0.0.9", 9, START + 3)).ended;
 	REQUIRE(evicted.size() == 1);
 	CHECK(evicted[0].srcIp == "10.0.0.2");
 	CHECK(evicted[0].endReason == FlowEndReason::Idle);
@@ -291,8 +291,8 @@ TEST_CASE("flow ids are unique within a run") {
 
 TEST_CASE("flush returns every open flow as shutdown, oldest activity first, and empties the table") {
 	FlowTable table;
-	CHECK(table.update(udp("10.0.0.1", 1, "10.0.0.9", 9, START + 1)).empty());
-	CHECK(table.update(udp("10.0.0.2", 2, "10.0.0.9", 9, START)).empty());
+	CHECK(table.update(udp("10.0.0.1", 1, "10.0.0.9", 9, START + 1)).ended.empty());
+	CHECK(table.update(udp("10.0.0.2", 2, "10.0.0.9", 9, START)).ended.empty());
 	const std::vector<FlowRecord> flows = table.flush();
 	REQUIRE(flows.size() == 2);
 	CHECK(flows[0].srcIp == "10.0.0.1"); // updated first
@@ -317,4 +317,35 @@ TEST_CASE("ICMP between two hosts is one flow with no ports") {
 	CHECK_FALSE(flows[0].srcPort.has_value());
 	CHECK(flows[0].origPackets == 1);
 	CHECK(flows[0].respPackets == 1);
+}
+
+TEST_CASE("update returns the id of the flow each packet was counted in") {
+	FlowTable table;
+	std::vector<std::string> ids;
+	for (const ParsedPacket &packet : handshake()) {
+		const wirewatch::FlowUpdate result = table.update(packet);
+		REQUIRE(result.flowId.has_value());
+		ids.push_back(*result.flowId);
+	}
+	CHECK(ids[0] == ids[1]);
+	CHECK(ids[1] == ids[2]);
+
+	// the RST is counted in the flow it ends, and the flow record carries the same id
+	const wirewatch::FlowUpdate reset = table.update(tcp(false, START + 1, {.rst = true}, SERVER_ISN + 1));
+	REQUIRE(reset.ended.size() == 1);
+	CHECK(reset.flowId == ids[0]);
+	CHECK(reset.ended[0].flowId == ids[0]);
+
+	// a packet trailing the reset connection is ignored and gets no id
+	CHECK_FALSE(table.update(tcp(true, START + 1.1, {.ack = true}, CLIENT_ISN + 1)).flowId.has_value());
+}
+
+TEST_CASE("the packet that crosses the maximum age gets the successor flow's id") {
+	FlowTable table;
+	const std::optional<std::string> first = table.update(dnsQuery(START)).flowId;
+	const wirewatch::FlowUpdate late = table.update(dnsQuery(START + FlowTable::MAX_AGE_SECONDS));
+	REQUIRE(late.ended.size() == 1);
+	CHECK(late.ended[0].flowId == first);
+	REQUIRE(late.flowId.has_value());
+	CHECK(late.flowId != first);
 }

@@ -16,6 +16,11 @@
 
 namespace wirewatch {
 
+	struct FlowUpdate {
+		std::optional<std::string> flowId; // the flow the packet was counted in; empty when it was ignored
+		std::vector<FlowRecord> ended;
+	};
+
 	// Groups packets into bidirectional flows and returns each flow once, when it ends. Time comes only from packet
 	// timestamps and the nowTs callers pass, so replay is deterministic. Not thread-safe. Returned flows are listed in
 	// the order they ended; flows that end together are ordered by their last packet, oldest first.
@@ -39,12 +44,14 @@ namespace wirewatch {
 		// maxFlows must be positive.
 		explicit FlowTable(std::size_t maxFlows = MAX_FLOWS);
 
-		// Counts packet into its flow, starting one if none is open. Returns the flows that ended on it:
+		// Counts packet into its flow, starting one if none is open, and returns that flow's id. A packet trailing a
+		// connection that ended in fin or rst (see CLOSED_LINGER_SECONDS) is not counted and gets no id. Also returns
+		// the flows that ended on it:
 		// - the packet's own flow, packet included, on an RST (rst) or once both sides have sent a FIN (fin)
 		// - the packet's own flow, packet not included, when it is MAX_AGE_SECONDS old (active); the packet starts the
 		//   next flow, with the same originator
 		// - the flow whose last packet is oldest, when a new flow needs room and maxFlows are open (idle)
-		[[nodiscard]] std::vector<FlowRecord> update(const ParsedPacket &packet);
+		[[nodiscard]] FlowUpdate update(const ParsedPacket &packet);
 
 		// Flows idle past their timeout as of nowTs (idle). Returns nothing when called again within
 		// EXPIRE_INTERVAL_SECONDS of the last call that looked.
