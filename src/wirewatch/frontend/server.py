@@ -23,7 +23,9 @@ _lock = threading.Lock()
 _packets: deque[Packet] = deque(maxlen=RECENT)
 _alerts: deque[Alert] = deque(maxlen=RECENT)
 _stats: deque[Stats] = deque(maxlen=STATS_KEPT)
+_packets_added = 0  # every packet add_packet received, including those that dropped off _packets
 _packet_total = 0  # sum of stats packets: every packet the sensor saw, including those dropped off _stats or sampled out
+_sample_every = 1  # the app's --sample N
 _health: Health | None = None
 _conversations: list[Conversation] = []
 
@@ -35,13 +37,27 @@ class State(TypedDict):
 	alerts: list[Alert]  # oldest first, at most RECENT
 	conversations: list[Conversation]
 	packets: list[Packet]  # oldest first, at most RECENT
+	# every packet ever added to packets. The page tells new packets from ones it already drew by this count, not by
+	# their content, since a capture can hold two identical packets.
+	packets_added: int
 	stats: list[Stats]  # oldest first, at most STATS_KEPT
 	packet_total: int  # every packet the sensor counted since the app started, from stats records
+	# the N of --sample N: packets holds 1 in N IP packets, 1 meaning all of them. Not derivable from stats, whose
+	# packets count non-IP frames too, while sampling skips only IP packets.
+	sample_every: int
+
+
+def set_sample_every(sample_every: int) -> None:
+	global _sample_every
+	with _lock:
+		_sample_every = sample_every
 
 
 def add_packet(packet: Packet) -> None:
+	global _packets_added
 	with _lock:
 		_packets.append(packet)
+		_packets_added += 1
 
 
 def add_alert(alert: Alert) -> None:
@@ -79,15 +95,18 @@ def page() -> FileResponse:
 
 @app.get("/api/state")
 def state() -> State:
-	"""The current dashboard state: latest health, recent alerts, packets and stats, the conversation list, and the packet total."""
+	"""The current dashboard state: latest health, recent alerts, packets and stats, the conversation list, the count
+	of packets added, the packet total, and the packet sampling rate."""
 	with _lock:
 		return {
 			"health": _health,
 			"alerts": list(_alerts),
 			"conversations": list(_conversations),
 			"packets": list(_packets),
+			"packets_added": _packets_added,
 			"stats": list(_stats),
 			"packet_total": _packet_total,
+			"sample_every": _sample_every,
 		}
 
 

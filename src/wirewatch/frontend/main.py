@@ -71,6 +71,7 @@ def main() -> None:
 		records = read_records(interface=interface, sample_every=sample_every)
 		source_label = f"Capturing on {interface}"
 
+	server.set_sample_every(sample_every)
 	listener = server.bind(args.port)
 	dashboard = server.make_server()
 	stop = threading.Event()
