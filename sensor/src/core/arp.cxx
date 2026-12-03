@@ -33,7 +33,7 @@ namespace wirewatch {
 
 	// Python is the only reader in the app; this exists so the round-trip test can check every field survives.
 	void from_json(const nlohmann::json &json, ArpRecord &record) {
-		if (json.at("type") != RECORD_TYPE || json.at("v") != RECORD_VERSION) {
+		if (json.at("type").get<std::string>() != RECORD_TYPE || json.at("v").get<int>() != RECORD_VERSION) {
 			throw nlohmann::json::other_error::create(501, "not an arp record version 1: check \"type\" and \"v\"", &json);
 		}
 		const auto op = json.at("op").get<std::string>();
