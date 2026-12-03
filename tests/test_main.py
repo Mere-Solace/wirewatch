@@ -49,3 +49,12 @@ def test_totals_held_back_at_the_end_of_the_stream_are_still_shown(client: TestC
 	main.run_capture(stream([first, second]), threading.Event(), server_module.make_server(), replay=True)
 	[conversation] = conversations(client)
 	assert conversation["bytes"] == first["orig_bytes"] + first["resp_bytes"] + 100
+
+
+def test_health_from_the_records_reaches_the_dashboard(client: TestClient) -> None:
+	records: list[WireRecord] = [make_dns(), make_flow(), make_stats()]
+	main.run_capture(stream(records), threading.Event(), server_module.make_server(), replay=True)
+	health = client.get("/api/state").json()["health"]
+	assert health["cause"].startswith("Nothing looks wrong")
+	assert health["handshake_rtt_ms"] == make_flow()["handshake_rtt_ms"]
+	assert [segment["name"] for segment in health["segments"]] == ["this_pc", "internet", "dns"]
