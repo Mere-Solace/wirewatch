@@ -1,5 +1,6 @@
 #include "packet.hxx"
 
+#include <array>
 #include <string>
 #include <string_view>
 
@@ -14,15 +15,42 @@ namespace wirewatch {
 
 	} // namespace
 
-	// Other comes first: nlohmann decodes an unknown string to the first entry.
-	NLOHMANN_JSON_SERIALIZE_ENUM(Proto,
-		{
+	namespace {
+
+		struct ProtoName {
+			Proto proto;
+			std::string_view name;
+		};
+
+		constexpr std::array<ProtoName, 5> PROTO_NAMES{{
 			{Proto::Other, "other"},
 			{Proto::Tcp, "tcp"},
 			{Proto::Udp, "udp"},
 			{Proto::Icmp, "icmp"},
 			{Proto::Icmpv6, "icmpv6"},
-		})
+		}};
+
+	} // namespace
+
+	void to_json(nlohmann::json &json, const Proto proto) {
+		for (const auto &[value, name] : PROTO_NAMES) {
+			if (value == proto) {
+				json = name;
+				return;
+			}
+		}
+		json = "other";
+	}
+
+	void from_json(const nlohmann::json &json, Proto &proto) {
+		const auto text = json.get<std::string>();
+		proto = Proto::Other;
+		for (const auto &[value, name] : PROTO_NAMES) {
+			if (name == text) {
+				proto = value;
+			}
+		}
+	}
 
 	void to_json(nlohmann::json &json, const PacketRecord &record) {
 		json = {

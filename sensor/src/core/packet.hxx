@@ -10,6 +10,10 @@ namespace wirewatch {
 
 	enum class Proto : std::uint8_t { Other, Tcp, Udp, Icmp, Icmpv6 };
 
+	// "tcp", "udp", "icmp", "icmpv6" or "other"; any other string decodes to Other.
+	void to_json(nlohmann::json &json, Proto proto);
+	void from_json(const nlohmann::json &json, Proto &proto);
+
 	// The wire "packet" record, schemas/wire/packet.schema.json. JSON keys are snake_case versions of the member names.
 	struct PacketRecord {
 		double ts{}; // epoch seconds
