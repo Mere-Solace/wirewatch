@@ -59,6 +59,8 @@ def main() -> None:
 					for detect in DETECTORS:
 						for alert in detect(record):
 							server.add_alert(alert)
+				elif record["type"] == "stats":
+					server.add_stats(record)
 		if pcap is not None:
 			print("Replay finished.", flush=True)
 			while True:
