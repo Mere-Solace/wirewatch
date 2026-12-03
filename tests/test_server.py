@@ -55,7 +55,7 @@ def get_state(client: TestClient) -> dict[str, object]:
 
 def test_state_is_empty_before_any_records(server: tuple[ModuleType, TestClient]) -> None:
 	_, client = server
-	assert get_state(client) == {"health": None, "alerts": [], "conversations": [], "packets": [], "stats": []}
+	assert get_state(client) == {"health": None, "alerts": [], "conversations": [], "packets": [], "stats": [], "packet_total": 0}
 
 
 def test_state_returns_every_record_kind(server: tuple[ModuleType, TestClient]) -> None:
@@ -91,6 +91,14 @@ def test_stats_keep_only_the_most_recent(server: tuple[ModuleType, TestClient]) 
 	assert stats[-1] == make_stats(ts=float(module.STATS_KEPT + 4))
 
 
+def test_packet_total_counts_stats_that_dropped_off(server: tuple[ModuleType, TestClient]) -> None:
+	module, client = server
+	for i in range(module.STATS_KEPT + 5):
+		module.add_stats(make_stats(ts=float(i), packets=10))
+
+	assert get_state(client)["packet_total"] == (module.STATS_KEPT + 5) * 10
+
+
 def test_page_static_files_and_unknown_path(server: tuple[ModuleType, TestClient]) -> None:
 	_, client = server
 	page = client.get("/")
@@ -104,7 +112,7 @@ def test_page_static_files_and_unknown_path(server: tuple[ModuleType, TestClient
 
 def test_state_does_not_pass_records_that_break_their_type(server: tuple[ModuleType, TestClient]) -> None:
 	module, _ = server
-	module.add_stats(cast(Stats, cast(object, {**make_stats(), "packets": "many"})))
+	module.add_stats(cast(Stats, cast(object, {**make_stats(), "bytes": "many"})))
 	# the response model checks the records against records.py, so a bad record fails loudly instead of reaching the page
 	with TestClient(module.app, raise_server_exceptions=False) as client:
 		assert client.get("/api/state").status_code == 500

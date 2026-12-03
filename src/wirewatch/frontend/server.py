@@ -23,6 +23,7 @@ _lock = threading.Lock()
 _packets: deque[Packet] = deque(maxlen=RECENT)
 _alerts: deque[Alert] = deque(maxlen=RECENT)
 _stats: deque[Stats] = deque(maxlen=STATS_KEPT)
+_packet_total = 0  # sum of stats packets: every packet the sensor saw, including those dropped off _stats or sampled out
 _health: Health | None = None
 _conversations: list[Conversation] = []
 
@@ -35,6 +36,7 @@ class State(TypedDict):
 	conversations: list[Conversation]
 	packets: list[Packet]  # oldest first, at most RECENT
 	stats: list[Stats]  # oldest first, at most STATS_KEPT
+	packet_total: int  # every packet the sensor counted since the app started, from stats records
 
 
 def add_packet(packet: Packet) -> None:
@@ -48,8 +50,10 @@ def add_alert(alert: Alert) -> None:
 
 
 def add_stats(stats: Stats) -> None:
+	global _packet_total
 	with _lock:
 		_stats.append(stats)
+		_packet_total += stats["packets"]
 
 
 def set_health(health: Health) -> None:
@@ -75,7 +79,7 @@ def page() -> FileResponse:
 
 @app.get("/api/state")
 def state() -> State:
-	"""The current dashboard state: latest health, recent alerts, packets and stats, and the conversation list."""
+	"""The current dashboard state: latest health, recent alerts, packets and stats, the conversation list, and the packet total."""
 	with _lock:
 		return {
 			"health": _health,
@@ -83,6 +87,7 @@ def state() -> State:
 			"conversations": list(_conversations),
 			"packets": list(_packets),
 			"stats": list(_stats),
+			"packet_total": _packet_total,
 		}
 
 
