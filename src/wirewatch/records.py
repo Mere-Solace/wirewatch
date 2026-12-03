@@ -41,6 +41,7 @@ class Packet(TypedDict):
 	tcp_flags: str | None  # set flags in FSRPAUEC order, e.g. "S", "SA"; None when not tcp
 	frame_len: int  # bytes on the wire
 	cap_len: int  # bytes captured, at most frame_len
+	flow_id: str | None  # the flow record this packet is counted in; None when it trails a connection that already ended
 
 
 @with_config(_WIRE_CONFIG)

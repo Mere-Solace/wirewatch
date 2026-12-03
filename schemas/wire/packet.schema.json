@@ -5,7 +5,7 @@
   "description": "Summary of one captured packet. The sensor emits a rate-limited sample, not every packet.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["type", "v", "ts", "src_ip", "dst_ip", "proto", "src_port", "dst_port", "tcp_flags", "frame_len", "cap_len"],
+  "required": ["type", "v", "ts", "src_ip", "dst_ip", "proto", "src_port", "dst_port", "tcp_flags", "frame_len", "cap_len", "flow_id"],
   "properties": {
     "type": { "const": "packet" },
     "v": { "const": 1 },
@@ -21,6 +21,10 @@
       "description": "Set TCP flags as letters in the order FSRPAUEC, e.g. \"S\" for SYN, \"SA\" for SYN-ACK. null when proto is not tcp."
     },
     "frame_len": { "type": "integer", "minimum": 0, "description": "Bytes on the wire." },
-    "cap_len": { "type": "integer", "minimum": 0, "description": "Bytes captured; at most frame_len." }
+    "cap_len": { "type": "integer", "minimum": 0, "description": "Bytes captured; at most frame_len." },
+    "flow_id": {
+      "type": ["string", "null"],
+      "description": "flow_id of the flow record this packet is counted in, written when that flow ends. null for a packet that trails a TCP connection already ended by FIN or RST, which is counted in no flow."
+    }
   }
 }

@@ -29,7 +29,7 @@ namespace wirewatch {
 
 	FlowTable::FlowTable(const std::size_t maxFlows) : maxFlows_{maxFlows} {}
 
-	std::vector<FlowRecord> FlowTable::update(const ParsedPacket &packet) {
+	FlowUpdate FlowTable::update(const ParsedPacket &packet) {
 		const PacketRecord &record = packet.record;
 		const Key key = keyOf(record);
 		const bool startsConnection = packet.tcp && packet.tcp->syn && !packet.tcp->ack;
@@ -41,7 +41,8 @@ namespace wirewatch {
 			closed_.erase(closed);
 		}
 
-		std::vector<FlowRecord> ended;
+		FlowUpdate result;
+		std::vector<FlowRecord> &ended = result.ended;
 		auto it = flows_.find(key);
 		if (it != flows_.end() && record.ts - it->second.record.ts >= MAX_AGE_SECONDS) {
 			FlowRecord aged = it->second.record;
@@ -69,9 +70,10 @@ namespace wirewatch {
 		}
 		out.tsEnd = std::max(out.tsEnd, record.ts);
 		byActivity_.splice(byActivity_.end(), byActivity_, flow.byActivity);
+		result.flowId = out.flowId;
 
 		if (!packet.tcp) {
-			return ended;
+			return result;
 		}
 		const TcpSegment &tcp = *packet.tcp;
 		countTcp(flow, tcp, record.ts, fromOrig);
@@ -80,7 +82,7 @@ namespace wirewatch {
 		} else if (flow.finFromOrig && flow.finFromResp) {
 			ended.push_back(close(it, FlowEndReason::Fin));
 		}
-		return ended;
+		return result;
 	}
 
 	std::vector<FlowRecord> FlowTable::expire(const double nowTs) {

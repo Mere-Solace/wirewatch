@@ -75,6 +75,7 @@ def make_packet(**overrides: object) -> Packet:
 		"tcp_flags": "S",
 		"frame_len": 74,
 		"cap_len": 74,
+		"flow_id": "1",  # the make_flow() default, so the two describe the same connection
 	}
 	return _apply(defaults, overrides, "Packet")
 

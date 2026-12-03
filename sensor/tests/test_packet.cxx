@@ -23,6 +23,7 @@ namespace {
 		record.tcpFlags = "SA";
 		record.frameLen = 1514;
 		record.capLen = 96;
+		record.flowId = "42";
 		return record;
 	}
 
@@ -41,7 +42,8 @@ TEST_CASE("a packet record has exactly the schema's keys") {
 		keys.insert(key);
 	}
 	const std::set<std::string> schemaKeys{
-		"type", "v", "ts", "src_ip", "dst_ip", "proto", "src_port", "dst_port", "tcp_flags", "frame_len", "cap_len"};
+		"type", "v", "ts", "src_ip", "dst_ip", "proto", "src_port", "dst_port", "tcp_flags", "frame_len", "cap_len",
+		"flow_id"};
 	CHECK(keys == schemaKeys);
 	CHECK(json.at("type") == "packet");
 	CHECK(json.at("v") == 1);
@@ -53,11 +55,13 @@ TEST_CASE("empty optionals are written as null, not left out") {
 	record.srcPort.reset();
 	record.dstPort.reset();
 	record.tcpFlags.reset();
+	record.flowId.reset();
 
 	const nlohmann::json json = record;
 	CHECK(json.at("src_port").is_null());
 	CHECK(json.at("dst_port").is_null());
 	CHECK(json.at("tcp_flags").is_null());
+	CHECK(json.at("flow_id").is_null());
 	CHECK(json.get<PacketRecord>() == record);
 }
 
