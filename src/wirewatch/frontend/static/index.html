@@ -59,74 +59,118 @@
 			</div>
 		</section>
 
-		<section class="panel span-7" aria-labelledby="alerts-heading">
+		<section class="panel span-7 map-panel" aria-labelledby="conversations-heading">
 			<header class="panel-head">
-				<h2 id="alerts-heading">Alerts</h2><span id="alert-count" class="now mono"></span>
-				<span id="alerts-held" class="held" hidden></span>
-			</header>
-			<div id="alert-table" class="table-scroll" hidden>
-				<table>
-					<thead><tr><th>Time</th><th>Severity</th><th>Device</th><th>Title</th></tr></thead>
-					<tbody id="alert-rows"></tbody>
-				</table>
-			</div>
-			<p id="no-alerts" class="empty">No alerts. Wirewatch lists suspicious activity here as soon as a detector sees it.</p>
-		</section>
-
-		<section class="panel span-5" aria-labelledby="detail-heading">
-			<header class="panel-head"><h2 id="detail-heading">Details</h2></header>
-			<p id="detail-empty" class="empty">Select an alert to see what happened and what to do next.</p>
-			<article id="detail" class="panel-body" hidden>
-				<h3 id="detail-title"></h3>
-				<p class="meta">
-					<span id="detail-severity" class="mono"></span>
-					<span id="detail-device" class="mono"></span>
-					<span id="detail-rule" class="mono"></span>
-					<span id="detail-time" class="mono"></span>
-				</p>
-				<h4>What happened</h4>
-				<p id="detail-what"></p>
-				<h4>Why this severity</h4>
-				<p id="detail-why"></p>
-				<h4>What to do next</h4>
-				<p id="detail-next"></p>
-				<h4>Evidence</h4>
-				<table class="kv"><tbody id="detail-evidence"></tbody></table>
-				<p id="no-evidence" class="empty" hidden>No evidence attached.</p>
-			</article>
-		</section>
-
-		<section class="panel span-5" aria-labelledby="health-heading">
-			<header class="panel-head"><h2 id="health-heading">Network health</h2><span id="health-time" class="now mono"></span></header>
-			<p id="no-health" class="empty">No health score yet. It comes from connection timing and DNS results, which the sensor does not report yet.</p>
-			<div id="health" class="panel-body" hidden>
-				<div class="health-summary">
-					<span id="health-score" class="score mono"></span>
-					<p id="health-cause"></p>
+				<h2 id="conversations-heading">Conversations</h2><span id="conversation-count" class="count mono"></span>
+				<span id="map-held" class="held" hidden></span>
+				<div class="legend" aria-hidden="true">
+					<span>Rate now</span>
+					<span class="ramp"><i class="heat-1"></i><i class="heat-2"></i><i class="heat-3"></i><i class="heat-4"></i><i class="heat-5"></i><i class="heat-6"></i><i class="heat-7"></i></span>
+					<span id="legend-max" class="mono"></span>
 				</div>
-				<dl class="metrics">
-					<div><dt>Handshake RTT</dt><dd id="health-rtt" class="mono"></dd></div>
-					<div><dt>Retransmissions</dt><dd id="health-retransmissions" class="mono"></dd></div>
-					<div><dt>DNS failures</dt><dd id="health-dns-failures" class="mono"></dd></div>
-				</dl>
-				<table class="segments">
-					<thead><tr><th>Segment</th><th>Status</th><th class="num">RTT</th><th class="num">Loss</th></tr></thead>
-					<tbody id="health-segments"></tbody>
-				</table>
-			</div>
+			</header>
+			<p class="map-note">Area is total bytes. Color is the rate over the last few seconds; gray tiles are quiet now.</p>
+			<div id="map" class="map" role="list" aria-label="Conversations, sized by total bytes and colored by current rate. The table view below lists the same data."></div>
+			<p id="no-conversations" class="empty">No conversations yet. They appear within about 10 seconds of traffic.</p>
+			<details id="map-table" class="map-table">
+				<summary>Table view</summary>
+				<div class="table-scroll">
+					<table>
+						<thead><tr><th>Device</th><th>Maker</th><th>Remote</th><th>Proto</th><th class="num">Bytes</th><th class="num">Rate now</th><th class="num">Packets</th></tr></thead>
+						<tbody id="conversation-rows"></tbody>
+					</table>
+				</div>
+			</details>
 		</section>
 
-		<section class="panel span-7" aria-labelledby="conversations-heading">
-			<header class="panel-head"><h2 id="conversations-heading">Conversations</h2><span id="conversation-count" class="now mono"></span></header>
-			<div id="conversation-table" class="table-scroll" hidden>
-				<table>
-					<thead><tr><th>Device</th><th>Maker</th><th>Remote</th><th>Proto</th><th class="num">Bytes</th><th class="num">Packets</th></tr></thead>
-					<tbody id="conversation-rows"></tbody>
-				</table>
-			</div>
-			<p id="no-conversations" class="empty">No conversations yet. They list who each device talks to once the sensor reports finished connections.</p>
-		</section>
+		<div class="span-5 side">
+			<section class="panel detail-panel" aria-labelledby="detail-heading">
+				<header class="panel-head"><h2 id="detail-heading">Details</h2></header>
+				<p id="detail-empty" class="empty">Select a conversation or an alert to see its details here.</p>
+				<article id="conversation-detail" class="panel-body" hidden>
+					<h3 id="conv-name" class="detail-title mono"></h3>
+					<p class="meta">
+						<span id="conv-device" class="mono"></span>
+						<span id="conv-proto" class="mono"></span>
+						<span id="conv-maker"></span>
+					</p>
+					<dl class="figures">
+						<div><dt>Rate now</dt><dd id="conv-rate" class="mono"></dd></div>
+						<div><dt>Peak rate</dt><dd id="conv-peak" class="mono"></dd></div>
+						<div><dt>Total</dt><dd id="conv-bytes" class="mono"></dd></div>
+						<div><dt>Packets</dt><dd id="conv-packets" class="mono"></dd></div>
+						<div><dt>Average packet</dt><dd id="conv-avg" class="mono"></dd></div>
+						<div><dt>Share of listed traffic</dt><dd id="conv-share" class="mono"></dd></div>
+					</dl>
+					<h4>Rate, last 5 minutes</h4>
+					<div class="spark-wrap">
+						<svg id="conv-spark" class="spark" viewBox="0 0 300 60" preserveAspectRatio="none" role="img"></svg>
+						<span id="conv-spark-max" class="spark-max mono"></span>
+					</div>
+					<p class="meta">
+						<span>First seen <span id="conv-first" class="mono"></span></span>
+						<span>Last grew <span id="conv-last" class="mono"></span></span>
+					</p>
+					<p id="conv-gone" class="empty" hidden>No longer among the busiest conversations; the figures are from when it was last listed.</p>
+				</article>
+				<article id="detail" class="panel-body" hidden>
+					<h3 id="detail-title" class="detail-title"></h3>
+					<p class="meta">
+						<span id="detail-severity" class="mono"></span>
+						<span id="detail-device" class="mono"></span>
+						<span id="detail-rule" class="mono"></span>
+						<span id="detail-time" class="mono"></span>
+					</p>
+					<h4>What happened</h4>
+					<p id="detail-what"></p>
+					<h4>Why this severity</h4>
+					<p id="detail-why"></p>
+					<h4>What to do next</h4>
+					<p id="detail-next"></p>
+					<h4>Evidence</h4>
+					<table class="kv"><tbody id="detail-evidence"></tbody></table>
+					<p id="no-evidence" class="empty" hidden>No evidence attached.</p>
+				</article>
+			</section>
+
+			<section class="panel alerts-panel" aria-labelledby="alerts-heading">
+				<header class="panel-head">
+					<h2 id="alerts-heading">Alerts</h2><span id="alert-count" class="count mono"></span>
+					<span id="alerts-held" class="held" hidden></span>
+				</header>
+				<div id="alert-table" class="table-scroll" hidden>
+					<table>
+						<thead><tr><th>Time</th><th>Severity</th><th>Device</th><th>Title</th></tr></thead>
+						<tbody id="alert-rows"></tbody>
+					</table>
+				</div>
+				<p id="no-alerts" class="empty">No alerts. New ones also pop up in the corner as soon as a detector sees them.</p>
+			</section>
+
+			<section class="panel" aria-labelledby="health-heading">
+				<header class="panel-head"><h2 id="health-heading">Network health</h2><span id="health-time" class="now mono"></span></header>
+				<p id="no-health" class="empty">No health score yet. It comes from connection timing and DNS results.</p>
+				<div id="health" class="panel-body" hidden>
+					<div class="health-summary">
+						<span id="health-score" class="score mono"></span>
+						<p id="health-cause"></p>
+					</div>
+					<dl class="metrics">
+						<div><dt>Handshake RTT</dt><dd id="health-rtt" class="mono"></dd></div>
+						<div><dt>Retransmissions</dt><dd id="health-retransmissions" class="mono"></dd></div>
+						<div><dt>DNS failures</dt><dd id="health-dns-failures" class="mono"></dd></div>
+					</dl>
+					<table class="segments">
+						<thead><tr><th>Segment</th><th>Status</th><th class="num">RTT</th><th class="num">Loss</th></tr></thead>
+						<tbody id="health-segments"></tbody>
+					</table>
+				</div>
+			</section>
+		</div>
 	</main>
+
+	<div id="toasts" class="toasts" aria-live="polite"></div>
+	<div id="map-tip" class="tip" role="tooltip" hidden></div>
 
 	<details id="raw-panel">
 		<summary>Raw /api/state</summary>
