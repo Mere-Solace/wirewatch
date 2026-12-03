@@ -1,52 +1,75 @@
-# name: (weight, value at which this metric counts as fully bad)
-WEIGHTS = {
-    "handshake_ms": (25, 200.0),
-    "retransmit_pct": (35, 5.0),
-    "dns_fail_pct": (20, 10.0),
-    "ping_ms": (20, 150.0),
+"""Health scoring: turns the measured inputs into a 0-100 score, one sentence naming the worst input, and a status for
+each input. Pure functions; HealthMetric in metric.py measures the inputs from records.
+"""
+
+from typing import Literal
+
+from wirewatch.records import SegmentStatus
+
+type Input = Literal["handshake_rtt_ms", "retransmit_pct", "dns_fail_pct", "drop_pct"]
+
+# input: (weight, value at which it counts as fully bad). Weights are relative; inputs that were not measured are left
+# out and the rest rescaled. Starting guesses from #38 (Connor's first version), with ping removed (passive inputs
+# only, docs/design/decisions.md) and drops taking its place:
+# - handshake_rtt_ms: 200 ms is a slow connection start to a person; a nearby server answers in tens of ms
+# - retransmit_pct: TCP throughput falls off sharply past a few percent loss, so 5% is already bad
+# - dns_fail_pct: one lookup in ten failing breaks pages visibly
+# - drop_pct: share of packets the capture missed; past 5% this PC can't keep up and the other inputs undercount
+INPUTS: dict[Input, tuple[float, float]] = {
+	"handshake_rtt_ms": (25, 200.0),
+	"retransmit_pct": (35, 5.0),
+	"dns_fail_pct": (20, 10.0),
+	"drop_pct": (20, 5.0),
+}
+# starting guess: an input is degraded from half its fully bad value, and bad at it
+DEGRADED_FRACTION = 0.5
+
+_PROBLEMS: dict[Input, str] = {
+	"handshake_rtt_ms": "Connections are slow to start, with a median TCP handshake of {v:.0f} ms.",
+	"retransmit_pct": "{v:.1f}% of TCP packets are resends, which usually means loss on the path.",
+	"dns_fail_pct": "{v:.1f}% of DNS lookups are failing, so sites may not load by name.",
+	"drop_pct": "The capture is missing {v:.1f}% of packets, so this PC is too busy to see all traffic.",
+}
+_NORMAL: dict[Input, str] = {
+	"handshake_rtt_ms": "a median TCP handshake of {v:.0f} ms",
+	"retransmit_pct": "{v:.1f}% TCP resends",
+	"dns_fail_pct": "{v:.1f}% failed DNS lookups",
+	"drop_pct": "{v:.1f}% of packets missed by the capture",
 }
 
-CAUSES = {
-    "handshake_ms": "Connections are slow to start (median handshake {v:.0f} ms).",
-    "retransmit_pct": "Packets are being resent ({v:.1f}% retransmissions), which usually means loss on the path.",
-    "dns_fail_pct": "Name lookups are failing ({v:.1f}% of DNS queries), so sites may not load.",
-    "ping_ms": "Round-trip time is high (ping {v:.0f} ms), so everything responds slowly.",
-}
+
+def _badness(name: Input, value: float) -> float:
+	"""0 for a perfect value, 1 at or past the fully bad value."""
+	return min(value / INPUTS[name][1], 1.0)
 
 
-def health_score(handshake_ms, retransmit_pct, dns_fail_pct, ping_ms=None):
-    """Return (score, cause). score is an int from 0 to 100.
+def status(name: Input, value: float) -> SegmentStatus:
+	"""ok, degraded or bad for one measured input."""
+	badness = _badness(name, value)
+	if badness >= 1.0:
+		return "bad"
+	return "degraded" if badness >= DEGRADED_FRACTION else "ok"
 
-    handshake_ms:   median TCP handshake time in milliseconds.
-    retransmit_pct: share of TCP segments that were resends, 0 to 100.
-    dns_fail_pct:   share of DNS queries that failed, 0 to 100.
-    ping_ms:        median round-trip time (ping) in milliseconds.
-    Pass None for an input that was not measured. It is left out of the
-    score (the other inputs are rescaled) and named in the cause sentence.
-    """
-    values = {
-        "handshake_ms": handshake_ms,
-        "retransmit_pct": retransmit_pct,
-        "dns_fail_pct": dns_fail_pct,
-        "ping_ms": ping_ms,
-    }
-    measured = {n: v for n, v in values.items() if v is not None}
-    missing = [n for n, v in values.items() if v is None]
 
-    if not measured:
-        return None, "No inputs were measured, so no score can be given."
+def health_score(values: dict[Input, float | None]) -> tuple[int, str] | None:
+	"""The score from 0 (bad) to 100 (perfect), and one sentence naming the worst input and its value.
 
-    total_weight = sum(WEIGHTS[n][0] for n in measured)
-    penalties = {
-        n: WEIGHTS[n][0] * min(v / WEIGHTS[n][1], 1.0) for n, v in measured.items()
-    }
-    score = round(100 - 100 * sum(penalties.values()) / total_weight)
+	values holds each input in its unit (see INPUTS); None means not measured, and it is left out of the score.
+	Returns None when no input was measured.
+	"""
+	measured: dict[Input, float] = {name: value for name, value in values.items() if value is not None}
+	if not measured:
+		return None
 
-    worst = max(penalties, key=penalties.get)
-    if penalties[worst] == 0:
-        cause = "No problems detected."
-    else:
-        cause = CAUSES[worst].format(v=measured[worst])
-    if missing:
-        cause += " Not measured: " + ", ".join(missing) + "."
-    return score, cause
+	total_weight = sum(INPUTS[name][0] for name in measured)
+	penalties = {name: INPUTS[name][0] * _badness(name, value) for name, value in measured.items()}
+	score = round(100 - 100 * sum(penalties.values()) / total_weight)
+
+	# the worst input by its own scale, so a heavily weighted input that is fine doesn't hide a light one that is bad
+	worst = max(measured, key=lambda name: _badness(name, measured[name]))
+	value = measured[worst]
+	if status(worst, value) == "ok":
+		cause = f"Nothing looks wrong; the weakest sign is {_NORMAL[worst].format(v=value)}."
+	else:
+		cause = _PROBLEMS[worst].format(v=value)
+	return score, cause
