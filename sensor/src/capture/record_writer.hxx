@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -26,6 +27,9 @@ namespace wirewatch {
 		static constexpr std::size_t DEFAULT_CAPACITY = 10'000;
 		// Room kept beyond capacity for pushReserved: ten minutes of one-second stats records.
 		static constexpr std::size_t RESERVED_LINES = 600;
+		// How often the writer thread looks for queued lines when fewer than WAKE_LINES are waiting.
+		static constexpr std::chrono::milliseconds MAX_DELAY{5};
+		static constexpr std::size_t WAKE_LINES = 256;
 
 		// capacity must be positive.
 		RecordWriter(std::ostream &out, WhenFull whenFull, std::size_t capacity = DEFAULT_CAPACITY);

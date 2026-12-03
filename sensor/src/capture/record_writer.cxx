@@ -1,5 +1,6 @@
 #include "record_writer.hxx"
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -36,7 +37,7 @@ namespace wirewatch {
 			const std::scoped_lock lock{mutex_};
 			stopping_ = true;
 		}
-		notEmpty_.notify_one();
+		notEmpty_.notify_one(); // without waiting out MAX_DELAY
 		notFull_.notify_all(); // a Wait push blocked on a full queue drops its line instead
 		if (thread_.joinable()) {
 			thread_.join();
@@ -54,8 +55,11 @@ namespace wirewatch {
 		}
 		ring_[(head_ + count_) % ring_.size()] = std::move(line);
 		++count_;
+		const bool wake = count_ == WAKE_LINES;
 		lock.unlock();
-		notEmpty_.notify_one();
+		if (wake) {
+			notEmpty_.notify_one();
+		}
 		return true;
 	}
 
@@ -63,13 +67,19 @@ namespace wirewatch {
 		// Lines move out of the ring under the lock and are written without it, so a reader that stops reading
 		// blocks only this thread; producers keep pushing until the ring fills. Strings are moved, not copied, and
 		// batch keeps its capacity, so a steady state does not allocate here.
+		// Waking for every line cost a context switch per record: replaying 1M packets ran 28% slower than writing
+		// from the capture thread. Producers wake this thread only once WAKE_LINES are waiting, and it checks on its
+		// own every MAX_DELAY so a quiet capture's records still go out promptly.
 		std::vector<std::string> batch;
 		batch.reserve(ring_.size());
 		std::unique_lock lock{mutex_};
 		while (true) {
-			notEmpty_.wait(lock, [this] { return count_ > 0 || stopping_; });
+			notEmpty_.wait_for(lock, MAX_DELAY, [this] { return count_ >= WAKE_LINES || stopping_; });
 			if (count_ == 0) {
-				return; // stopping, and everything queued is written
+				if (stopping_) {
+					return; // everything queued is written
+				}
+				continue;
 			}
 			while (count_ > 0) {
 				batch.push_back(std::move(ring_[head_]));
