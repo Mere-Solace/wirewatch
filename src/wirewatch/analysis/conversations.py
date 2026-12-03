@@ -28,7 +28,7 @@ from wirewatch.records import Conversation, Dns, Flow, Proto, WireRecord
 # issue #40: at most one dashboard update per second. These are seconds of record time, so a --read replay, which
 # runs faster than the wall clock, can return more often than once per wall-clock second.
 EMIT_INTERVAL_SECONDS = 1.0
-TOP_CONVERSATIONS = 20  # starting guess: about what one dashboard panel can show
+TOP_CONVERSATIONS = 60  # starting guess: what the conversation map can show while each tile stays big enough to hover
 MAX_NAMES = 10_000  # starting guess: bounds the address-to-name map; the oldest entry is dropped first
 MAX_CONVERSATIONS = 1_000  # starting guess: bounds the totals; the one updated longest ago is dropped first
 # starting guess: longer than the flow idle and DNS timeouts, so a record that arrives late is not taken for a step
