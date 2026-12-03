@@ -3,8 +3,10 @@
 Updated Dec 3, 2026.
 
 ## Working on
-- ARP spoofing detector (#56), PR #62. Works on a replayed pcap, not tried on a live network.
-- DNS failure detector (#57), branch `feat/dns-failures`, built on #62. Also only tried on a replayed pcap.
+All four work on live traffic except ARP, which I only tried on a replayed pcap. Each branch includes the one before it.
+- ARP spoofing (#56), PR #62
+- DNS failures (#57), PR #63
+- Port scan and canary port, branch `feat/scan-alerts`. Port scan overlaps Maitri's #27, so it's the last commit and can be dropped.
 
 ## Merged
 - Honors detector in `honors/` (#21). It stays separate from the app.
