@@ -32,6 +32,7 @@ namespace wirewatch {
 			{"bytes", record.bytes},
 			{"drops_kernel", record.dropsKernel},
 			{"drops_interface", record.dropsInterface},
+			{"drops_output", record.dropsOutput},
 			{"decode_errors", record.decodeErrors},
 			{"sampled_out", record.sampledOut},
 		};
@@ -48,6 +49,7 @@ namespace wirewatch {
 		json.at("bytes").get_to(record.bytes);
 		json.at("drops_kernel").get_to(record.dropsKernel);
 		json.at("drops_interface").get_to(record.dropsInterface);
+		json.at("drops_output").get_to(record.dropsOutput);
 		json.at("decode_errors").get_to(record.decodeErrors);
 		json.at("sampled_out").get_to(record.sampledOut);
 	}
@@ -71,6 +73,7 @@ namespace wirewatch {
 		}
 		pendingDrops_.kernel += increase(lastDrops_.kernel, drops.kernel);
 		pendingDrops_.byInterface += increase(lastDrops_.byInterface, drops.byInterface);
+		pendingDrops_.output += increase(lastDrops_.output, drops.output);
 		lastDrops_ = drops;
 
 		// Index of the interval nowTs falls in, counted from the first; anything at or below closedIntervals_ is
@@ -104,7 +107,7 @@ namespace wirewatch {
 
 	bool StatsCounter::empty() const {
 		return current_.packets == 0 && current_.decodeErrors == 0 && current_.sampledOut == 0
-			&& pendingDrops_.kernel == 0 && pendingDrops_.byInterface == 0;
+			&& pendingDrops_.kernel == 0 && pendingDrops_.byInterface == 0 && pendingDrops_.output == 0;
 	}
 
 	StatsRecord StatsCounter::close(const double intervals) {
@@ -114,6 +117,7 @@ namespace wirewatch {
 		record.intervalSeconds = intervals * intervalSeconds_;
 		record.dropsKernel = pendingDrops_.kernel;
 		record.dropsInterface = pendingDrops_.byInterface;
+		record.dropsOutput = pendingDrops_.output;
 		current_ = {};
 		pendingDrops_ = {};
 		return record;

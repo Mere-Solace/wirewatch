@@ -79,6 +79,7 @@ class Stats(TypedDict):
 	bytes: int
 	drops_kernel: int
 	drops_interface: int  # 0 where the platform does not report it
+	drops_output: int  # records dropped because Python fell behind reading them; 0 in replay
 	decode_errors: int
 	sampled_out: int  # counted but not emitted as Packet
 

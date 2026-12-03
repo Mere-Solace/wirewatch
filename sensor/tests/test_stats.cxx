@@ -25,6 +25,7 @@ namespace {
 			.bytes = 22000,
 			.dropsKernel = 33,
 			.dropsInterface = 44,
+			.dropsOutput = 77,
 			.decodeErrors = 55,
 			.sampledOut = 66,
 		};
@@ -53,7 +54,7 @@ TEST_CASE("a stats record has exactly the schema's keys") {
 		keys.insert(key);
 	}
 	const std::set<std::string> schemaKeys{"type", "v", "ts", "interval_seconds", "packets", "bytes", "drops_kernel",
-		"drops_interface", "decode_errors", "sampled_out"};
+		"drops_interface", "drops_output", "decode_errors", "sampled_out"};
 	CHECK(keys == schemaKeys);
 	CHECK(json.at("type") == "stats");
 	CHECK(json.at("v") == 1);
@@ -137,6 +138,17 @@ TEST_CASE("drops are the increase in the library's totals, and a restart counts 
 	REQUIRE(records.size() == 1);
 	CHECK(records[0].dropsKernel == 9); // 5 before the restart, 4 after
 	CHECK(records[0].dropsInterface == 0);
+}
+
+TEST_CASE("output drops are the increase in the writer's total") {
+	StatsCounter counter{1.0};
+	CHECK(drain(counter, START, {.output = 5}).empty());
+	std::vector<StatsRecord> records = drain(counter, START + 1.0, {.output = 12});
+	REQUIRE(records.size() == 1);
+	CHECK(records[0].dropsOutput == 7);
+	records = drain(counter, START + 2.0, {.output = 12});
+	REQUIRE(records.size() == 1);
+	CHECK(records[0].dropsOutput == 0);
 }
 
 TEST_CASE("a long time jump writes one record for the empty span instead of one per interval") {

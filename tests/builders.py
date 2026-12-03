@@ -89,6 +89,7 @@ def make_stats(**overrides: object) -> Stats:
 		"bytes": 49274,
 		"drops_kernel": 0,
 		"drops_interface": 0,
+		"drops_output": 0,
 		"decode_errors": 0,
 		"sampled_out": 50,
 	}
