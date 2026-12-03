@@ -9,6 +9,7 @@ from pathlib import Path
 
 import uvicorn
 
+from wirewatch.analysis.conversations import ConversationTracker
 from wirewatch.analysis.detection.arp_spoof import ArpSpoofDetector
 from wirewatch.analysis.detection.dns_failures import DnsFailureDetector
 from wirewatch.backend.devices import default_device, list_devices
@@ -82,10 +83,12 @@ def main() -> None:
 
 
 def run_capture(records: Generator[WireRecord], stop: threading.Event, dashboard: uvicorn.Server, replay: bool) -> None:
-	"""Pass every record to the dashboard and detectors until stop is set or the sensor ends. Runs on its own thread.
+	"""Pass every record to the dashboard, detectors and conversation tracker until stop is set or the sensor ends.
+	Runs on its own thread.
 
 	Closing records stops the sensor. A sensor error is printed and stops the dashboard too, so the app exits.
 	"""
+	conversations = ConversationTracker()
 	try:
 		with contextlib.closing(records):
 			for record in records:
@@ -94,6 +97,9 @@ def run_capture(records: Generator[WireRecord], stop: threading.Event, dashboard
 				for detect in DETECTORS:
 					for alert in detect(record):
 						server.add_alert(alert)
+				# empty except at most once per second of record time (conversations.EMIT_INTERVAL_SECONDS)
+				if top := conversations.process(record):
+					server.set_conversations(top)
 				# the dashboard doesn't use the other record types yet
 				if record["type"] == "packet":
 					server.add_packet(record)
@@ -103,6 +109,9 @@ def run_capture(records: Generator[WireRecord], stop: threading.Event, dashboard
 		print(error, file=sys.stderr, flush=True)
 		dashboard.should_exit = True
 		return
+	# the stream ended without a stop: show the totals still held back from the last second
+	if top := conversations.flush():
+		server.set_conversations(top)
 	if replay:
 		print("Replay finished. The dashboard keeps the results until Ctrl+C.", flush=True)
 
