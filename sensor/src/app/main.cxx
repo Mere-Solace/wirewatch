@@ -92,7 +92,7 @@ int main(int argc, char *argv[]) {
 	// File: nothing is lost by waiting, so replay slows to the backend's pace and stays complete.
 	wirewatch::RecordWriter writer{std::cout, live != nullptr ? wirewatch::WhenFull::Drop : wirewatch::WhenFull::Wait};
 	wirewatch::RecordEmitter emitter{writer, options.statsIntervalSeconds,
-		live != nullptr ? wirewatch::StatsClock::Ticks : wirewatch::StatsClock::PacketTime};
+		live != nullptr ? wirewatch::StatsClock::Ticks : wirewatch::StatsClock::PacketTime, options.sampleEvery};
 	const wirewatch::PacketHandler onPacket = [&emitter](pcpp::RawPacket &raw) { emitter.onPacket(raw); };
 
 	std::optional<wirewatch::CaptureError> error;

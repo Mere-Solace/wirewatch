@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <span>
 #include <string>
@@ -19,11 +20,14 @@ namespace wirewatch {
 	struct SensorOptions {
 		std::variant<LiveSource, ReplaySource> source;
 		double statsIntervalSeconds{}; // within [MIN_STATS_INTERVAL_SECONDS, MAX_STATS_INTERVAL_SECONDS]
+		std::uint32_t sampleEvery{}; // within [1, MAX_SAMPLE_EVERY]
 	};
 
 	inline constexpr double DEFAULT_STATS_INTERVAL_SECONDS = 1.0;
 	inline constexpr double MIN_STATS_INTERVAL_SECONDS = 0.1; // below this the stats records outnumber the packets
 	inline constexpr double MAX_STATS_INTERVAL_SECONDS = 3600.0;
+	inline constexpr std::uint32_t DEFAULT_SAMPLE_EVERY = 1; // every packet record, as issue #33 asks
+	inline constexpr std::uint32_t MAX_SAMPLE_EVERY = 1'000'000;
 
 	struct HelpRequested {};
 

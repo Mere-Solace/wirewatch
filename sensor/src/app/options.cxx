@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <optional>
@@ -14,16 +15,18 @@ namespace wirewatch {
 	namespace {
 
 		constexpr std::string_view USAGE =
-			"usage: sensor --interface NAME [--stats-interval SECONDS]\n"
-			"       sensor --read PATH [--stats-interval SECONDS]\n"
+			"usage: sensor --interface NAME [--stats-interval SECONDS] [--sample N]\n"
+			"       sensor --read PATH [--stats-interval SECONDS] [--sample N]\n"
 			"\n"
 			"  --interface NAME          capture on NAME until stdin closes or Ctrl+C\n"
 			"  --read PATH               emit every packet in a pcap or pcapng file, then exit\n"
 			"  --stats-interval SECONDS  write a stats record every SECONDS, 0.1 to 3600 (default 1)\n"
+			"  --sample N                write a packet record for 1 in N packets, 1 to 1000000 (default 1);\n"
+			"                            flows, dns, arp and stats still see every packet\n"
 			"  -h, --help                show this message\n";
 
 		constexpr bool isValueFlag(const std::string_view arg) {
-			return arg == "--interface" || arg == "--read" || arg == "--stats-interval";
+			return arg == "--interface" || arg == "--read" || arg == "--stats-interval" || arg == "--sample";
 		}
 
 		constexpr bool isMissingValue(const std::string_view value) {
@@ -42,6 +45,69 @@ namespace wirewatch {
 			return value;
 		}
 
+		// Whole text must be digits forming a number in range; "+2", "2.0" and "-1" are rejected.
+		std::optional<std::uint32_t> parseSampleEvery(const std::string_view text) {
+			if (text.empty() || text.size() > 7) { // MAX_SAMPLE_EVERY has 7 digits
+				return std::nullopt;
+			}
+			std::uint32_t value = 0;
+			for (const char digit : text) {
+				if (digit < '0' || digit > '9') {
+					return std::nullopt;
+				}
+				value = value * 10 + static_cast<std::uint32_t>(digit - '0');
+			}
+			if (value < 1 || value > MAX_SAMPLE_EVERY) {
+				return std::nullopt;
+			}
+			return value;
+		}
+
+		struct Parsed {
+			std::optional<std::string> interfaceName;
+			std::optional<std::filesystem::path> readPath;
+			std::optional<double> statsInterval;
+			std::optional<std::uint32_t> sampleEvery;
+		};
+
+		// Stores one flag's value in parsed, or says why it can't.
+		std::optional<UsageError> apply(const std::string_view flag, const std::string_view value, Parsed &parsed) {
+			const auto once = [flag](const bool alreadySet) -> std::optional<UsageError> {
+				if (alreadySet) {
+					return UsageError{std::string{flag} + " given more than once"};
+				}
+				return std::nullopt;
+			};
+			if (flag == "--stats-interval") {
+				if (auto error = once(parsed.statsInterval.has_value())) {
+					return error;
+				}
+				parsed.statsInterval = parseInterval(value);
+				if (!parsed.statsInterval) {
+					return UsageError{"--stats-interval needs a number of seconds from 0.1 to 3600, got '" + std::string{value} + "'"};
+				}
+			} else if (flag == "--sample") {
+				if (auto error = once(parsed.sampleEvery.has_value())) {
+					return error;
+				}
+				parsed.sampleEvery = parseSampleEvery(value);
+				if (!parsed.sampleEvery) {
+					return UsageError{"--sample needs a whole number from 1 to 1000000, got '" + std::string{value} + "'"};
+				}
+			} else if (flag == "--interface") {
+				if (auto error = once(parsed.interfaceName.has_value())) {
+					return error;
+				}
+				parsed.interfaceName = std::string{value};
+			} else {
+				if (auto error = once(parsed.readPath.has_value())) {
+					return error;
+				}
+				parsed.readPath = std::filesystem::path{value};
+			}
+			return std::nullopt;
+		}
+
 	} // namespace
 
 	std::string_view usage() {
@@ -49,10 +115,7 @@ namespace wirewatch {
 	}
 
 	ParseResult parseOptions(const std::span<const std::string_view> args) {
-		std::optional<std::string> interfaceName;
-		std::optional<std::filesystem::path> readPath;
-		std::optional<double> statsInterval;
-
+		Parsed parsed;
 		for (std::size_t i = 0; i < args.size(); ++i) {
 			const std::string_view flag = args[i];
 			if (flag == "-h" || flag == "--help") {
@@ -65,37 +128,20 @@ namespace wirewatch {
 				return UsageError{std::string{flag} + " needs a value"};
 			}
 			++i;
-			const std::string_view value = args[i];
-
-			if (flag == "--stats-interval") {
-				if (statsInterval) {
-					return UsageError{"--stats-interval given more than once"};
-				}
-				statsInterval = parseInterval(value);
-				if (!statsInterval) {
-					return UsageError{"--stats-interval needs a number of seconds from 0.1 to 3600, got '" + std::string{value} + "'"};
-				}
-			} else if (flag == "--interface") {
-				if (interfaceName) {
-					return UsageError{"--interface given more than once"};
-				}
-				interfaceName = std::string{value};
-			} else {
-				if (readPath) {
-					return UsageError{"--read given more than once"};
-				}
-				readPath = std::filesystem::path{value};
+			if (std::optional<UsageError> error = apply(flag, args[i], parsed)) {
+				return *error;
 			}
 		}
 
-		if (interfaceName.has_value() == readPath.has_value()) {
+		if (parsed.interfaceName.has_value() == parsed.readPath.has_value()) {
 			return UsageError{"pass exactly one of --interface or --read"};
 		}
-		const double interval = statsInterval.value_or(DEFAULT_STATS_INTERVAL_SECONDS);
-		if (interfaceName) {
-			return SensorOptions{LiveSource{*interfaceName}, interval};
+		const double interval = parsed.statsInterval.value_or(DEFAULT_STATS_INTERVAL_SECONDS);
+		const std::uint32_t sampleEvery = parsed.sampleEvery.value_or(DEFAULT_SAMPLE_EVERY);
+		if (parsed.interfaceName) {
+			return SensorOptions{LiveSource{*parsed.interfaceName}, interval, sampleEvery};
 		}
-		return SensorOptions{ReplaySource{*readPath}, interval};
+		return SensorOptions{ReplaySource{*parsed.readPath}, interval, sampleEvery};
 	}
 
 } // namespace wirewatch

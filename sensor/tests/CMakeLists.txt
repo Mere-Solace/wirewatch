@@ -13,12 +13,20 @@ target_sources(sensor_tests
 		test_flow_table.cxx
 		test_frame_check.cxx
 		test_main.cxx
+		test_options.cxx
 		test_packet.cxx
 		test_packet_decode.cxx
 		test_record_emitter.cxx
 		test_record_writer.cxx
 		test_stats.cxx
 		test_timestamp.cxx
+		# options has no dependencies, so the parser is tested without building the sensor executable
+		${PROJECT_SOURCE_DIR}/src/app/options.cxx
+)
+
+target_include_directories(sensor_tests
+	PRIVATE
+		${PROJECT_SOURCE_DIR}/src/app
 )
 
 target_link_libraries(sensor_tests

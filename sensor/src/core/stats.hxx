@@ -49,6 +49,7 @@ namespace wirewatch {
 
 		void onPacket(std::uint32_t frameLen);
 		void onDecodeError();
+		void onSampledOut();
 
 		// The first call starts the first interval at nowTs and returns nothing. Later calls return the oldest
 		// interval that ended at or before nowTs, or nothing; call until it returns nothing. drops are the

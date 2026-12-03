@@ -65,6 +65,10 @@ namespace wirewatch {
 		++current_.decodeErrors;
 	}
 
+	void StatsCounter::onSampledOut() {
+		++current_.sampledOut;
+	}
+
 	std::optional<StatsRecord> StatsCounter::rollover(const double nowTs, const DropCounters &drops) {
 		if (!originTs_) {
 			originTs_ = nowTs;
