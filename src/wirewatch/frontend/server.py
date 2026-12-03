@@ -7,15 +7,17 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import override
 
-from wirewatch.records import Alert, Conversation, Health, Packet
+from wirewatch.records import Alert, Conversation, Health, Packet, Stats
 
 STATIC = Path(__file__).parent / "static"
 DEFAULT_PORT = 8000
 RECENT = 500  # packets and alerts kept for the page; older ones drop off
+STATS_KEPT = 300  # stats records kept for the charts: five minutes at the default one-second interval
 
 _lock = threading.Lock()
 _packets: deque[Packet] = deque(maxlen=RECENT)
 _alerts: deque[Alert] = deque(maxlen=RECENT)
+_stats: deque[Stats] = deque(maxlen=STATS_KEPT)
 _health: Health | None = None
 _conversations: list[Conversation] = []
 
@@ -28,6 +30,11 @@ def add_packet(packet: Packet) -> None:
 def add_alert(alert: Alert) -> None:
 	with _lock:
 		_alerts.append(alert)
+
+
+def add_stats(stats: Stats) -> None:
+	with _lock:
+		_stats.append(stats)
 
 
 def set_health(health: Health) -> None:
@@ -49,6 +56,7 @@ def _state() -> bytes:
 			"alerts": list(_alerts),
 			"conversations": _conversations,
 			"packets": list(_packets),
+			"stats": list(_stats),
 		}
 	return json.dumps(state).encode()
 

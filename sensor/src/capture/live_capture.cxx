@@ -6,9 +6,12 @@
 #include <string>
 #include <thread>
 
+#include <pcapplusplus/PcapDevice.h>
 #include <pcapplusplus/PcapLiveDevice.h>
 #include <pcapplusplus/PcapLiveDeviceList.h>
 #include <pcapplusplus/RawPacket.h>
+
+#include <stats.hxx>
 
 #include "source.hxx"
 
@@ -16,8 +19,19 @@ namespace wirewatch {
 
 	namespace {
 
-		// The stop flag can be set from a signal handler, which can't wake a waiting thread.
+		// The stop flag can be set from a signal handler, which can't wake a waiting thread. Also how often onTick
+		// runs, so a stats interval ends at most this late.
 		constexpr auto STOP_POLL_INTERVAL = std::chrono::milliseconds{100};
+
+		double wallClockSeconds() {
+			return std::chrono::duration<double>{std::chrono::system_clock::now().time_since_epoch()}.count();
+		}
+
+		DropCounters drops(const pcpp::PcapLiveDevice &dev) {
+			pcpp::IPcapDevice::PcapStats stats{};
+			dev.getStatistics(stats);
+			return DropCounters{.kernel = stats.packetsDrop, .byInterface = stats.packetsDropByInterface};
+		}
 
 		class OpenDevice {
 		public:
@@ -40,8 +54,8 @@ namespace wirewatch {
 
 	} // namespace
 
-	std::optional<CaptureError> captureLive(
-		const std::string &interfaceName, const PacketHandler &onPacket, const std::atomic<bool> &stop) {
+	std::optional<CaptureError> captureLive(const std::string &interfaceName, const PacketHandler &onPacket,
+		const TickHandler &onTick, const std::atomic<bool> &stop) {
 		pcpp::PcapLiveDevice *const dev = pcpp::PcapLiveDeviceList::getInstance().getDeviceByName(interfaceName);
 		if (dev == nullptr) {
 			return CaptureError{"No interface named '" + interfaceName
@@ -67,6 +81,7 @@ namespace wirewatch {
 		}
 
 		while (!stop.load()) {
+			onTick(wallClockSeconds(), drops(*dev));
 			std::this_thread::sleep_for(STOP_POLL_INTERVAL);
 		}
 		return std::nullopt;

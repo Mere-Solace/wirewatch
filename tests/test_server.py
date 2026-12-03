@@ -10,7 +10,8 @@ from urllib.request import urlopen
 import pytest
 
 import wirewatch.frontend.server as server_module
-from wirewatch.records import Alert, Conversation, Health
+from builders import make_stats  # pyright: ignore[reportImplicitRelativeImport] -- pytest puts tests/ on sys.path; tests/ is not a package
+from wirewatch.records import Alert, Conversation, Health, Stats
 
 
 def make_alert(ts: float = 100.0) -> Alert:
@@ -56,7 +57,7 @@ def get_state(url: str) -> dict[str, object]:
 
 def test_state_is_empty_before_any_records(server: tuple[ModuleType, str]) -> None:
 	_, url = server
-	assert get_state(url) == {"health": None, "alerts": [], "conversations": [], "packets": []}
+	assert get_state(url) == {"health": None, "alerts": [], "conversations": [], "packets": [], "stats": []}
 
 
 def test_state_returns_every_record_kind(server: tuple[ModuleType, str]) -> None:
@@ -79,6 +80,17 @@ def test_alerts_keep_only_the_most_recent(server: tuple[ModuleType, str]) -> Non
 	alerts = cast(list[Alert], get_state(url)["alerts"])
 	assert len(alerts) == module.RECENT
 	assert alerts[0]["ts"] == 5.0
+
+
+def test_stats_keep_only_the_most_recent(server: tuple[ModuleType, str]) -> None:
+	module, url = server
+	for i in range(module.STATS_KEPT + 5):
+		module.add_stats(make_stats(ts=float(i)))
+
+	stats = cast(list[Stats], get_state(url)["stats"])
+	assert len(stats) == module.STATS_KEPT
+	assert stats[0]["ts"] == 5.0
+	assert stats[-1] == make_stats(ts=float(module.STATS_KEPT + 4))
 
 
 def test_page_and_unknown_path(server: tuple[ModuleType, str]) -> None:
