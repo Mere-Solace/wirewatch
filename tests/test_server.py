@@ -39,6 +39,15 @@ def make_conversation() -> Conversation:
 	        "proto": "tcp", "bytes": 51200, "packets": 64}
 
 
+# what index.html loads; the ES modules under static/js are found by globbing
+PAGE_ASSETS = [
+	"/static/style.css",
+	"/static/app.js",
+	"/static/vendor/uplot-1.6.32/uPlot.iife.min.js",
+	"/static/vendor/uplot-1.6.32/uPlot.min.css",
+]
+
+
 @pytest.fixture
 def server() -> Iterator[tuple[ModuleType, TestClient]]:
 	# reload so each test starts with empty module state and a fresh app
@@ -106,13 +115,20 @@ def test_page_static_files_and_unknown_path(server: tuple[ModuleType, TestClient
 	assert page.headers["content-type"].startswith("text/html")
 	assert "/api/state" in page.text
 	assert client.get("/static/index.html").text == page.text
-	for asset, content_type in [("/static/style.css", "text/css"), ("/static/app.js", "text/javascript")]:
+	for asset in PAGE_ASSETS:
 		assert asset in page.text
-		response = client.get(asset)
-		assert response.status_code == 200
-		assert response.headers["content-type"].startswith(content_type)
 	assert client.get("/nope").status_code == 404
 	assert client.get("/static/nope.css").status_code == 404
+
+
+def test_every_script_and_stylesheet_is_served(server: tuple[ModuleType, TestClient]) -> None:
+	_, client = server
+	modules = [f"/static/js/{path.name}" for path in sorted((server_module.STATIC / "js").glob("*.js"))]
+	assert modules, "the page's modules should be in static/js"
+	for asset in [*PAGE_ASSETS, *modules]:
+		response = client.get(asset)
+		assert response.status_code == 200, asset
+		assert response.headers["content-type"].startswith("text/css" if asset.endswith(".css") else "text/javascript"), asset
 
 
 def test_state_does_not_pass_records_that_break_their_type(server: tuple[ModuleType, TestClient]) -> None:

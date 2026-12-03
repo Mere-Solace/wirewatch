@@ -4,40 +4,79 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>Wirewatch</title>
+	<!-- applies a theme chosen earlier before the first paint, so a dark page never flashes light -->
+	<script>
+		try {
+			const theme = localStorage.getItem("wirewatch-theme");
+			if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+		} catch {}
+	</script>
 	<!-- IBM Plex per the frontend direction (#23). Loaded without blocking: media="print" lets the page draw at once in the
 	     fallback fonts in style.css, and onload switches the fonts in, so a network that drops traffic to Google never blanks the page. -->
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
+	<!-- uPlot is vendored at a pinned version, so the charts work without a network -->
+	<link rel="stylesheet" href="/static/vendor/uplot-1.6.32/uPlot.min.css">
 	<link rel="stylesheet" href="/static/style.css">
-	<script src="/static/app.js" defer></script>
+	<script src="/static/vendor/uplot-1.6.32/uPlot.iife.min.js" defer></script>
+	<script type="module" src="/static/app.js"></script>
 </head>
 <body>
-	<header>
+	<header class="top">
 		<h1>Wirewatch</h1>
-		<dl class="stats">
+		<dl class="readouts">
 			<div><dt>Packets</dt><dd id="packet-count" class="mono" title="Packets the sensor counted since Wirewatch started">0</dd></div>
+			<div><dt>Rate</dt><dd id="packet-rate" class="mono" title="Packets per second in the latest stats interval">-</dd></div>
+			<div><dt>Throughput</dt><dd id="throughput" class="mono" title="Bytes per second in the latest stats interval">-</dd></div>
+			<div><dt>Dropped, 5 min</dt><dd id="dropped" class="mono" title="Packets the capture dropped in the last five minutes of stats">0</dd></div>
 			<div><dt>Last record</dt><dd id="last-record" class="mono">none yet</dd></div>
 		</dl>
 		<p id="connection" hidden>No connection to the Wirewatch server. Retrying every second.</p>
+		<button id="theme-toggle" type="button">Dark theme</button>
 	</header>
 
-	<main>
-		<section aria-labelledby="alerts-heading">
-			<h2 id="alerts-heading">Alerts <span id="alerts-held" class="held" hidden></span></h2>
-			<div id="alert-table" class="table-scroll">
+	<main class="grid">
+		<section class="panel span-4 chart-panel" aria-labelledby="packets-heading">
+			<header class="panel-head"><h2 id="packets-heading">Packets per second</h2><span id="packets-now" class="now mono"></span></header>
+			<div class="chart-wrap">
+				<div id="packets-chart" class="chart" role="img" aria-label="Packets per second over the last five minutes"></div>
+				<p id="packets-empty" class="empty chart-empty">Waiting for stats from the sensor.</p>
+			</div>
+		</section>
+		<section class="panel span-4 chart-panel" aria-labelledby="bytes-heading">
+			<header class="panel-head"><h2 id="bytes-heading">Bytes per second</h2><span id="bytes-now" class="now mono"></span></header>
+			<div class="chart-wrap">
+				<div id="bytes-chart" class="chart" role="img" aria-label="Bytes per second over the last five minutes"></div>
+				<p id="bytes-empty" class="empty chart-empty">Waiting for stats from the sensor.</p>
+			</div>
+		</section>
+		<section class="panel span-4 chart-panel" aria-labelledby="drops-heading">
+			<header class="panel-head"><h2 id="drops-heading">Drops per second</h2><span id="drops-now" class="now mono" title="Kernel / interface"></span></header>
+			<div class="chart-wrap">
+				<div id="drops-chart" class="chart" role="img" aria-label="Packets dropped per second by the kernel and the interface"></div>
+				<p id="drops-empty" class="empty chart-empty">Waiting for stats from the sensor.</p>
+			</div>
+		</section>
+
+		<section class="panel span-7" aria-labelledby="alerts-heading">
+			<header class="panel-head">
+				<h2 id="alerts-heading">Alerts</h2><span id="alert-count" class="now mono"></span>
+				<span id="alerts-held" class="held" hidden></span>
+			</header>
+			<div id="alert-table" class="table-scroll" hidden>
 				<table>
 					<thead><tr><th>Time</th><th>Severity</th><th>Device</th><th>Title</th></tr></thead>
 					<tbody id="alert-rows"></tbody>
 				</table>
 			</div>
-			<p id="no-alerts" class="empty">No alerts yet.</p>
+			<p id="no-alerts" class="empty">No alerts. Wirewatch lists suspicious activity here as soon as a detector sees it.</p>
 		</section>
 
-		<section id="detail-pane" aria-labelledby="detail-heading">
-			<h2 id="detail-heading">Details</h2>
+		<section class="panel span-5" aria-labelledby="detail-heading">
+			<header class="panel-head"><h2 id="detail-heading">Details</h2></header>
 			<p id="detail-empty" class="empty">Select an alert to see what happened and what to do next.</p>
-			<article id="detail" hidden>
+			<article id="detail" class="panel-body" hidden>
 				<h3 id="detail-title"></h3>
 				<p class="meta">
 					<span id="detail-severity" class="mono"></span>
@@ -52,9 +91,40 @@
 				<h4>What to do next</h4>
 				<p id="detail-next"></p>
 				<h4>Evidence</h4>
-				<table class="evidence"><tbody id="detail-evidence"></tbody></table>
+				<table class="kv"><tbody id="detail-evidence"></tbody></table>
 				<p id="no-evidence" class="empty" hidden>No evidence attached.</p>
 			</article>
+		</section>
+
+		<section class="panel span-5" aria-labelledby="health-heading">
+			<header class="panel-head"><h2 id="health-heading">Network health</h2><span id="health-time" class="now mono"></span></header>
+			<p id="no-health" class="empty">No health score yet. It comes from connection timing and DNS results, which the sensor does not report yet.</p>
+			<div id="health" class="panel-body" hidden>
+				<div class="health-summary">
+					<span id="health-score" class="score mono"></span>
+					<p id="health-cause"></p>
+				</div>
+				<dl class="metrics">
+					<div><dt>Handshake RTT</dt><dd id="health-rtt" class="mono"></dd></div>
+					<div><dt>Retransmissions</dt><dd id="health-retransmissions" class="mono"></dd></div>
+					<div><dt>DNS failures</dt><dd id="health-dns-failures" class="mono"></dd></div>
+				</dl>
+				<table class="segments">
+					<thead><tr><th>Segment</th><th>Status</th><th class="num">RTT</th><th class="num">Loss</th></tr></thead>
+					<tbody id="health-segments"></tbody>
+				</table>
+			</div>
+		</section>
+
+		<section class="panel span-7" aria-labelledby="conversations-heading">
+			<header class="panel-head"><h2 id="conversations-heading">Conversations</h2><span id="conversation-count" class="now mono"></span></header>
+			<div id="conversation-table" class="table-scroll" hidden>
+				<table>
+					<thead><tr><th>Device</th><th>Maker</th><th>Remote</th><th>Proto</th><th class="num">Bytes</th><th class="num">Packets</th></tr></thead>
+					<tbody id="conversation-rows"></tbody>
+				</table>
+			</div>
+			<p id="no-conversations" class="empty">No conversations yet. They list who each device talks to once the sensor reports finished connections.</p>
 		</section>
 	</main>
 
