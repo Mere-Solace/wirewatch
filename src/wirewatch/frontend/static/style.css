@@ -1,0 +1,65 @@
+/* Dashboard styles. Frontend direction (#23): dense tables, monospace numbers, one accent color; no rounded corners,
+   shadows, gradients or hero sections. #37 adds the dark theme and the chart panels on these tokens. */
+:root {
+	--bg: #ffffff;
+	--panel: #f5f6f8;
+	--fg: #1b1f24;
+	--muted: #5b6470;
+	--line: #d9dde3;
+	--accent: #0b6bcb;
+	--accent-soft: #e6f0fb;
+	--bad: #c62828;
+	--warn: #a35f00;
+	--sans: "IBM Plex Sans", system-ui, sans-serif;
+	--mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 var(--sans); }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.empty { margin: 12px 0; color: var(--muted); }
+
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 32px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+h1 { margin: 0; font-size: 18px; font-weight: 600; }
+.stats { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0; }
+.stats div { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+dt { color: var(--muted); font-size: 13px; }
+dd { margin: 0; }
+#connection { margin: 0 0 0 auto; color: var(--bad); font-weight: 500; }
+
+main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+section { padding: 16px 20px; }
+#detail-pane { border-left: 1px solid var(--line); min-height: 50vh; }
+@media (max-width: 1000px) {
+	main { grid-template-columns: minmax(0, 1fr); }
+	#detail-pane { border-left: 0; border-top: 1px solid var(--line); min-height: 0; }
+}
+h2 { margin: 0 0 10px; color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.held { margin-left: 8px; color: var(--accent); font-weight: 500; letter-spacing: 0; text-transform: none; }
+
+table { width: 100%; border-collapse: collapse; }
+th { position: sticky; top: 0; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 13px; font-weight: 500; text-align: left; }
+td { padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.table-scroll { max-height: 70vh; overflow-y: auto; border: 1px solid var(--line); }
+#alert-rows tr { cursor: pointer; }
+#alert-rows tr:hover { background: var(--panel); }
+/* every first cell carries the bar's width, so selecting a row never shifts its text */
+#alert-rows td:first-child { border-left: 3px solid transparent; }
+#alert-rows tr[aria-current="true"] { background: var(--accent-soft); }
+#alert-rows tr[aria-current="true"] td:first-child { border-left-color: var(--accent); }
+#alert-rows tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.sev-CRITICAL { color: var(--bad); font-weight: 600; }
+.sev-HIGH { color: var(--bad); }
+.sev-MEDIUM { color: var(--warn); }
+.sev-LOW { color: var(--muted); }
+
+#detail-title { margin: 0 0 4px; font-size: 20px; font-weight: 600; }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 16px; color: var(--muted); }
+h4 { margin: 16px 0 4px; color: var(--muted); font-size: 13px; font-weight: 500; }
+#detail p { margin: 0; }
+.evidence { border: 1px solid var(--line); }
+.evidence td:first-child { width: 40%; color: var(--muted); }
+
+#raw-panel { margin: 0 20px 20px; color: var(--muted); }
+#raw { max-height: 50vh; overflow: auto; padding: 10px; background: var(--panel); border: 1px solid var(--line); color: var(--fg); font: 13px/1.4 var(--mono); }
