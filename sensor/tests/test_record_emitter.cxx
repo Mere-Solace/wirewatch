@@ -326,3 +326,64 @@ TEST_CASE("a flow that ends on a packet is written right after that packet's rec
 	CHECK(records[2].at("end_reason") == "rst");
 	CHECK(records[2].at("resets") == 1);
 }
+
+TEST_CASE("sampling writes the first packet record and every Nth after it, and counts the rest") {
+	constexpr std::uint32_t SAMPLE_EVERY = 3;
+	constexpr std::size_t PINGS = 7;
+	std::ostringstream out;
+	wirewatch::RecordWriter writer{out, wirewatch::WhenFull::Wait};
+	wirewatch::RecordEmitter emitter{writer, STATS_INTERVAL_SECONDS, wirewatch::StatsClock::PacketTime, SAMPLE_EVERY};
+	const Bytes ping = concat({ethernet(ETHERTYPE_IPV4), ipv4(IPPROTO_ICMP_, 8), icmpEchoRequest()});
+	for (std::size_t i = 0; i < PINGS; ++i) {
+		pcpp::RawPacket raw{ping.data(), static_cast<int>(ping.size()), CAPTURE_TIME, false};
+		emitter.onPacket(raw);
+	}
+	emitter.finish();
+	writer.stop();
+
+	const std::vector<nlohmann::json> records = lines(out.str());
+	CHECK(ofType(records, "packet").size() == 3); // packets 1, 4 and 7
+	const std::vector<nlohmann::json> stats = ofType(records, "stats");
+	REQUIRE(stats.size() == 1);
+	CHECK(stats[0].at("packets") == PINGS);
+	CHECK(stats[0].at("sampled_out") == PINGS - 3);
+	const std::vector<nlohmann::json> flows = ofType(records, "flow");
+	REQUIRE(flows.size() == 1);
+	CHECK(flows[0].at("orig_packets") == PINGS); // flows see every packet
+}
+
+TEST_CASE("sampling leaves dns and arp records alone") {
+	std::ostringstream out;
+	wirewatch::RecordWriter writer{out, wirewatch::WhenFull::Wait};
+	wirewatch::RecordEmitter emitter{writer, STATS_INTERVAL_SECONDS, wirewatch::StatsClock::PacketTime, 1000};
+	const Bytes arp = concat({ethernet(ETHERTYPE_ARP), arpReply()});
+	const Bytes query = dnsQueryFrame("www.example.com");
+	const Bytes response = dnsResponseFrame("www.example.com");
+	for (const Bytes *frame : {&arp, &query, &response}) {
+		pcpp::RawPacket raw{frame->data(), static_cast<int>(frame->size()), CAPTURE_TIME, false};
+		emitter.onPacket(raw);
+	}
+	emitter.finish();
+	writer.stop();
+	const std::vector<nlohmann::json> records = lines(out.str());
+	CHECK(ofType(records, "arp").size() == 1);
+	CHECK(ofType(records, "dns").size() == 1);
+	CHECK(ofType(records, "packet").size() == 1); // the query; the response is sampled out
+}
+
+TEST_CASE("sampling picks the same packets on every replay") {
+	const auto sampled = [] {
+		std::ostringstream out;
+		wirewatch::RecordWriter writer{out, wirewatch::WhenFull::Wait};
+		wirewatch::RecordEmitter emitter{writer, STATS_INTERVAL_SECONDS, wirewatch::StatsClock::PacketTime, 2};
+		const std::filesystem::path fixture = std::filesystem::path{WIREWATCH_TESTDATA_DIR} / "pcap/dns_failures.pcap";
+		const std::atomic<bool> stop{false};
+		REQUIRE_FALSE(wirewatch::replayPcap(fixture, [&emitter](pcpp::RawPacket &raw) { emitter.onPacket(raw); }, stop));
+		emitter.finish();
+		writer.stop();
+		return ofType(lines(out.str()), "packet");
+	};
+	const std::vector<nlohmann::json> first = sampled();
+	CHECK(first.size() == 12); // 24 frames, 1 in 2
+	CHECK(first == sampled());
+}

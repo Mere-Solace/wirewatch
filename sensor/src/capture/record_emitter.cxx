@@ -60,8 +60,9 @@ namespace wirewatch {
 
 	} // namespace
 
-	RecordEmitter::RecordEmitter(RecordWriter &writer, const double statsIntervalSeconds, const StatsClock clock)
-		: writer_{writer}, clock_{clock}, stats_{statsIntervalSeconds} {}
+	RecordEmitter::RecordEmitter(
+		RecordWriter &writer, const double statsIntervalSeconds, const StatsClock clock, const std::uint32_t sampleEvery)
+		: writer_{writer}, clock_{clock}, sampleEvery_{sampleEvery}, stats_{statsIntervalSeconds} {}
 
 	void RecordEmitter::onPacket(pcpp::RawPacket &raw) {
 		const std::scoped_lock lock{mutex_};
@@ -77,7 +78,12 @@ namespace wirewatch {
 		}
 
 		if (const std::optional<ParsedPacket> parsed = parsePacket(packet)) {
-			write(writer_, parsed->record);
+			// A counter, not a random draw, so replaying a file samples the same packets every time.
+			if (ipPackets_++ % sampleEvery_ == 0) {
+				write(writer_, parsed->record);
+			} else {
+				stats_.onSampledOut();
+			}
 			writeFlows(writer_, flows_.update(*parsed));
 		}
 		if (const std::optional<ArpRecord> record = decodeArp(packet)) {

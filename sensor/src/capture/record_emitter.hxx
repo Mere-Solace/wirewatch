@@ -26,8 +26,9 @@ namespace wirewatch {
 	// interleave. writer must outlive the emitter.
 	class RecordEmitter {
 	public:
-		// statsIntervalSeconds must be positive.
-		RecordEmitter(RecordWriter &writer, double statsIntervalSeconds, StatsClock clock);
+		// statsIntervalSeconds and sampleEvery must be positive. Writes a packet record for the first IP packet and
+		// every sampleEvery-th after it, and counts the rest as sampled_out; every other record sees every packet.
+		RecordEmitter(RecordWriter &writer, double statsIntervalSeconds, StatsClock clock, std::uint32_t sampleEvery = 1);
 
 		// Writes nothing for a frame that carries no record, e.g. neither IP nor ARP. Bytes from the frame that are
 		// not valid UTF-8 are written as U+FFFD rather than failing the record. With PacketTime, first writes a stats
@@ -46,6 +47,8 @@ namespace wirewatch {
 		std::mutex mutex_;
 		RecordWriter &writer_;
 		StatsClock clock_;
+		std::uint32_t sampleEvery_;
+		std::uint64_t ipPackets_{}; // decoded so far; picks which ones get a packet record
 		DnsTracker dns_;
 		FlowTable flows_;
 		StatsCounter stats_;
