@@ -1,6 +1,6 @@
-// Health and conversation panels. Both stay on their empty state until the analysis modules produce the records.
+// Health panel. It stays on its empty state until the health module produces records.
 
-import { $, bytes, cell, count, dateTime } from "./format.js";
+import { $, cell, count, dateTime } from "./format.js";
 
 // Starting guess for coloring the score; the health module owns what the score means
 const SCORE_OK_MIN = 80;
@@ -35,30 +35,4 @@ export function drawHealth(health) {
 		return row;
 	}));
 	$("health-segments").closest("table").hidden = health.segments.length === 0;
-}
-
-let drawnConversations = null;
-
-/** Draw the conversation list, largest by bytes first. */
-export function drawConversations(conversations) {
-	const signature = JSON.stringify(conversations);
-	if (signature === drawnConversations) return;  // unchanged; a redraw would lose the scroll position
-
-	const sorted = conversations.slice().sort((a, b) => b.bytes - a.bytes);
-	$("conversation-count").textContent = sorted.length > 0 ? String(sorted.length) : "";
-	$("conversation-rows").replaceChildren(...sorted.map((conversation) => {
-		const row = document.createElement("tr");
-		row.append(
-			cell(conversation.device, "mono"),
-			cell(conversation.maker || "-"),
-			cell(conversation.name, "mono"),
-			cell(conversation.proto, "mono"),
-			cell(bytes(conversation.bytes), "mono num"),
-			cell(count(conversation.packets), "mono num"),
-		);
-		return row;
-	}));
-	$("conversation-table").hidden = sorted.length === 0;
-	$("no-conversations").hidden = sorted.length > 0;
-	drawnConversations = signature;
 }

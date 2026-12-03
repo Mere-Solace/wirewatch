@@ -4,7 +4,8 @@
 import { drawAlerts } from "./js/alerts.js";
 import { drawCharts, rebuildCharts } from "./js/charts.js";
 import { $, count, dateTime } from "./js/format.js";
-import { drawConversations, drawHealth } from "./js/panels.js";
+import { drawConversations } from "./js/conversations.js";
+import { drawHealth } from "./js/panels.js";
 
 const POLL_MS = 1000;
 // a server that stops answering without closing the connection shows as no connection after this long
