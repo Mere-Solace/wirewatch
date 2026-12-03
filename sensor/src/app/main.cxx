@@ -7,6 +7,7 @@
 #include <variant>
 #include <vector>
 
+#include <pcapplusplus/Logger.h>
 #include <pcapplusplus/RawPacket.h>
 
 #include <live_capture.hxx>
@@ -75,6 +76,11 @@ int main(int argc, char *argv[]) {
 		return EXIT_USAGE_ERROR;
 	}
 	const auto &options = std::get<wirewatch::SensorOptions>(parsed);
+
+	// PcapPlusPlus parses every TCP segment on port 53 as a whole DNS message. A client that sends the 2-byte length
+	// prefix in its own segment, as seen from Windows, makes it read the next segment 2 bytes off, and it logs "more
+	// than 300 resources" for each lookup. The sensor decodes DNS itself (core/dns_decode), so those logs are noise.
+	pcpp::Logger::getInstance().setLogLevel(pcpp::PacketLogModuleDnsLayer, pcpp::LogLevel::Off);
 
 #ifdef _WIN32
 	if (!loadNpcap()) {
