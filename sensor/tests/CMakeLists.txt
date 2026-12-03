@@ -26,6 +26,8 @@ target_link_libraries(sensor_tests
 target_compile_definitions(sensor_tests
 	PRIVATE
 		WIREWATCH_TESTDATA_DIR="${PROJECT_SOURCE_DIR}/../testdata"
+		# doctest forward-declares std::ostream, which MSVC 14.5x's <string_view> rejects; include the real headers
+		DOCTEST_CONFIG_USE_STD_HEADERS
 )
 
 add_test(NAME sensor_tests COMMAND sensor_tests)
