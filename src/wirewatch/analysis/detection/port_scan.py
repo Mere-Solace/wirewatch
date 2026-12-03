@@ -16,7 +16,7 @@ class PortScanRule:
 
     def process(self, event):
         # Only count connection attempts: SYN set, nothing else
-        if event.get("flags") != "S":
+        if event.get("tcp_flags") != "S":
             return []
 
         key = (event["src_ip"], event["dst_ip"])
