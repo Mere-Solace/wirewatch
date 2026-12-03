@@ -15,7 +15,9 @@ authors = [
 ]
 requires-python = ">=3.14"
 dependencies = [
+    "fastapi>=0.165.0",
     "pydantic>=2.14.4",
+    "uvicorn>=0.55.0",
 ]
 
 [project.scripts]
@@ -31,6 +33,7 @@ build-dir = "build/{wheel_tag}"
 [dependency-groups]
 dev = [
     "basedpyright>=1.40.2",
+    "httpx2>=2.17.0",
     "pybind11>=3.1.0",
     "pybind11-stubgen>=3.0.0",
     "pytest>=9.2.0",

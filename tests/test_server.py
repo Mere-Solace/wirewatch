@@ -1,13 +1,11 @@
 import importlib
-import json
 import socket
 from collections.abc import Iterator
 from types import ModuleType
 from typing import cast
-from urllib.error import HTTPError
-from urllib.request import urlopen
 
 import pytest
+from fastapi.testclient import TestClient
 
 import wirewatch.frontend.server as server_module
 from builders import make_stats  # pyright: ignore[reportImplicitRelativeImport] -- pytest puts tests/ on sys.path; tests/ is not a package
@@ -42,64 +40,87 @@ def make_conversation() -> Conversation:
 
 
 @pytest.fixture
-def server() -> Iterator[tuple[ModuleType, str]]:
-	# reload so each test starts with empty module state
+def server() -> Iterator[tuple[ModuleType, TestClient]]:
+	# reload so each test starts with empty module state and a fresh app
 	module = importlib.reload(server_module)
-	http = module.serve(0)
-	yield module, f"http://127.0.0.1:{http.server_port}"
-	http.shutdown()
+	with TestClient(module.app) as client:
+		yield module, client
 
 
-def get_state(url: str) -> dict[str, object]:
-	with urlopen(f"{url}/api/state") as response:
-		return json.load(response)
+def get_state(client: TestClient) -> dict[str, object]:
+	response = client.get("/api/state")
+	assert response.status_code == 200
+	return response.json()
 
 
-def test_state_is_empty_before_any_records(server: tuple[ModuleType, str]) -> None:
-	_, url = server
-	assert get_state(url) == {"health": None, "alerts": [], "conversations": [], "packets": [], "stats": []}
+def test_state_is_empty_before_any_records(server: tuple[ModuleType, TestClient]) -> None:
+	_, client = server
+	assert get_state(client) == {"health": None, "alerts": [], "conversations": [], "packets": [], "stats": []}
 
 
-def test_state_returns_every_record_kind(server: tuple[ModuleType, str]) -> None:
-	module, url = server
+def test_state_returns_every_record_kind(server: tuple[ModuleType, TestClient]) -> None:
+	module, client = server
 	module.add_alert(make_alert())
 	module.set_health(make_health())
 	module.set_conversations([make_conversation()])
 
-	state = get_state(url)
+	state = get_state(client)
 	assert state["alerts"] == [make_alert()]
 	assert state["health"] == make_health()
 	assert state["conversations"] == [make_conversation()]
 
 
-def test_alerts_keep_only_the_most_recent(server: tuple[ModuleType, str]) -> None:
-	module, url = server
+def test_alerts_keep_only_the_most_recent(server: tuple[ModuleType, TestClient]) -> None:
+	module, client = server
 	for i in range(module.RECENT + 5):
 		module.add_alert(make_alert(ts=float(i)))
 
-	alerts = cast(list[Alert], get_state(url)["alerts"])
+	alerts = cast(list[Alert], get_state(client)["alerts"])
 	assert len(alerts) == module.RECENT
 	assert alerts[0]["ts"] == 5.0
 
 
-def test_stats_keep_only_the_most_recent(server: tuple[ModuleType, str]) -> None:
-	module, url = server
+def test_stats_keep_only_the_most_recent(server: tuple[ModuleType, TestClient]) -> None:
+	module, client = server
 	for i in range(module.STATS_KEPT + 5):
 		module.add_stats(make_stats(ts=float(i)))
 
-	stats = cast(list[Stats], get_state(url)["stats"])
+	stats = cast(list[Stats], get_state(client)["stats"])
 	assert len(stats) == module.STATS_KEPT
 	assert stats[0]["ts"] == 5.0
 	assert stats[-1] == make_stats(ts=float(module.STATS_KEPT + 4))
 
 
-def test_page_and_unknown_path(server: tuple[ModuleType, str]) -> None:
-	_, url = server
-	with urlopen(url) as response:
-		assert b"/api/state" in response.read()
-	with pytest.raises(HTTPError) as error:
-		_ = urlopen(f"{url}/nope")
-	assert error.value.code == 404
+def test_page_static_files_and_unknown_path(server: tuple[ModuleType, TestClient]) -> None:
+	_, client = server
+	page = client.get("/")
+	assert page.status_code == 200
+	assert page.headers["content-type"].startswith("text/html")
+	assert "/api/state" in page.text
+	assert client.get("/static/index.html").text == page.text
+	assert client.get("/nope").status_code == 404
+	assert client.get("/static/nope.css").status_code == 404
+
+
+def test_state_does_not_pass_records_that_break_their_type(server: tuple[ModuleType, TestClient]) -> None:
+	module, _ = server
+	module.add_stats(cast(Stats, cast(object, {**make_stats(), "packets": "many"})))
+	# the response model checks the records against records.py, so a bad record fails loudly instead of reaching the page
+	with TestClient(module.app, raise_server_exceptions=False) as client:
+		assert client.get("/api/state").status_code == 500
+
+
+def test_docs_list_the_state_endpoint_and_record_shapes(server: tuple[ModuleType, TestClient]) -> None:
+	_, client = server
+	schema = client.get("/openapi.json").json()
+	assert "/api/state" in schema["paths"]
+	assert {"State", "Alert", "Health", "Conversation", "Packet", "Stats"} <= schema["components"]["schemas"].keys()
+	assert client.get("/docs").status_code == 200
+
+
+def test_bind_listens_on_loopback_only() -> None:
+	with server_module.bind(0) as listener:
+		assert listener.getsockname()[0] == "127.0.0.1"
 
 
 def test_default_port_falls_back_when_taken(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -108,8 +129,13 @@ def test_default_port_falls_back_when_taken(monkeypatch: pytest.MonkeyPatch) -> 
 		taken.listen()
 		monkeypatch.setattr(server_module, "DEFAULT_PORT", taken.getsockname()[1])
 
-		http = server_module.serve()
-		try:
-			assert http.server_port != server_module.DEFAULT_PORT
-		finally:
-			http.shutdown()
+		with server_module.bind() as listener:
+			assert listener.getsockname()[1] != server_module.DEFAULT_PORT
+
+
+def test_explicit_port_that_is_taken_raises() -> None:
+	with socket.socket() as taken:
+		taken.bind(("127.0.0.1", 0))
+		taken.listen()
+		with pytest.raises(OSError):
+			_ = server_module.bind(taken.getsockname()[1])
