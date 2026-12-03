@@ -245,15 +245,12 @@ TEST_CASE("expire looks at most once per interval") {
 TEST_CASE("a flow reaching the maximum age ends as active and the packet starts its successor") {
 	FlowTable table;
 	CHECK(table.update(dnsQuery(START)).empty());
-	CHECK(table.update(dnsQuery(START + 20)).empty());
+	CHECK(table.update(dnsQuery(START + FlowTable::MAX_AGE_SECONDS / 2)).empty());
 	const ParsedPacket late = udp("10.0.0.53", 53, "10.0.0.1", CLIENT_PORT, START + FlowTable::MAX_AGE_SECONDS);
-	// keep it from idling out: packets every 20 s up to the maximum age
-	for (double ts = START + 40; ts < START + FlowTable::MAX_AGE_SECONDS; ts += 20) {
-		CHECK(table.update(dnsQuery(ts)).empty());
-	}
 	const std::vector<FlowRecord> aged = table.update(late);
 	REQUIRE(aged.size() == 1);
 	CHECK(aged[0].endReason == FlowEndReason::Active);
+	CHECK(aged[0].origPackets == 2);
 	CHECK(aged[0].respPackets == 0); // the packet that crossed the limit belongs to the next flow
 
 	const std::vector<FlowRecord> rest = table.flush();
