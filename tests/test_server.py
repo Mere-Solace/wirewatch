@@ -106,6 +106,11 @@ def test_page_static_files_and_unknown_path(server: tuple[ModuleType, TestClient
 	assert page.headers["content-type"].startswith("text/html")
 	assert "/api/state" in page.text
 	assert client.get("/static/index.html").text == page.text
+	for asset, content_type in [("/static/style.css", "text/css"), ("/static/app.js", "text/javascript")]:
+		assert asset in page.text
+		response = client.get(asset)
+		assert response.status_code == 200
+		assert response.headers["content-type"].startswith(content_type)
 	assert client.get("/nope").status_code == 404
 	assert client.get("/static/nope.css").status_code == 404
 

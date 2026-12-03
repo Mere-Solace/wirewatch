@@ -2,21 +2,65 @@
 <html lang="en">
 <head>
 	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>Wirewatch</title>
+	<!-- IBM Plex per the frontend direction (#23). Loaded without blocking: media="print" lets the page draw at once in the
+	     fallback fonts in style.css, and onload switches the fonts in, so a network that drops traffic to Google never blanks the page. -->
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
+	<link rel="stylesheet" href="/static/style.css">
+	<script src="/static/app.js" defer></script>
 </head>
 <body>
-	<h1>Wirewatch</h1>
-	<p>Placeholder page: shows the raw /api/state JSON.</p>
-	<pre id="state">waiting for /api/state</pre>
+	<header>
+		<h1>Wirewatch</h1>
+		<dl class="stats">
+			<div><dt>Packets</dt><dd id="packet-count" class="mono" title="Packets the sensor counted since Wirewatch started">0</dd></div>
+			<div><dt>Last record</dt><dd id="last-record" class="mono">none yet</dd></div>
+		</dl>
+		<p id="connection" hidden>No connection to the Wirewatch server. Retrying every second.</p>
+	</header>
 
-	<script>
-		// Placeholder until Juan's page replaces it. Asks the server for new data once a second.
-		async function refresh() {
-			const response = await fetch("/api/state");
-			document.getElementById("state").textContent = JSON.stringify(await response.json(), null, 2);
-		}
-		refresh();
-		setInterval(refresh, 1000);
-	</script>
+	<main>
+		<section aria-labelledby="alerts-heading">
+			<h2 id="alerts-heading">Alerts <span id="alerts-held" class="held" hidden></span></h2>
+			<div id="alert-table" class="table-scroll">
+				<table>
+					<thead><tr><th>Time</th><th>Severity</th><th>Device</th><th>Title</th></tr></thead>
+					<tbody id="alert-rows"></tbody>
+				</table>
+			</div>
+			<p id="no-alerts" class="empty">No alerts yet.</p>
+		</section>
+
+		<section id="detail-pane" aria-labelledby="detail-heading">
+			<h2 id="detail-heading">Details</h2>
+			<p id="detail-empty" class="empty">Select an alert to see what happened and what to do next.</p>
+			<article id="detail" hidden>
+				<h3 id="detail-title"></h3>
+				<p class="meta">
+					<span id="detail-severity" class="mono"></span>
+					<span id="detail-device" class="mono"></span>
+					<span id="detail-rule" class="mono"></span>
+					<span id="detail-time" class="mono"></span>
+				</p>
+				<h4>What happened</h4>
+				<p id="detail-what"></p>
+				<h4>Why this severity</h4>
+				<p id="detail-why"></p>
+				<h4>What to do next</h4>
+				<p id="detail-next"></p>
+				<h4>Evidence</h4>
+				<table class="evidence"><tbody id="detail-evidence"></tbody></table>
+				<p id="no-evidence" class="empty" hidden>No evidence attached.</p>
+			</article>
+		</section>
+	</main>
+
+	<details id="raw-panel">
+		<summary>Raw /api/state</summary>
+		<pre id="raw">waiting for /api/state</pre>
+	</details>
 </body>
 </html>
