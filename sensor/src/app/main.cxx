@@ -76,16 +76,20 @@ int main(int argc, char *argv[]) {
 	// allow for termination/interruption 
 	const std::atomic<bool> &stop = wirewatch::installStopHandlers();
 
-	wirewatch::RecordEmitter emitter{std::cout};
+	const auto *live = std::get_if<wirewatch::LiveSource>(&options.source);
+	wirewatch::RecordEmitter emitter{std::cout, options.statsIntervalSeconds,
+		live != nullptr ? wirewatch::StatsClock::Ticks : wirewatch::StatsClock::PacketTime};
 	const wirewatch::PacketHandler onPacket = [&emitter](pcpp::RawPacket &raw) { emitter.onPacket(raw); };
 
-	// if call requested a live capture, begin the capture loop
-	if (const auto *live = std::get_if<wirewatch::LiveSource>(&options.source)) {
+	std::optional<wirewatch::CaptureError> error;
+	if (live != nullptr) {
 		wirewatch::stopOnStdinClose();
-		return exitCode(wirewatch::captureLive(live->interfaceName, onPacket, stop));
+		const wirewatch::TickHandler onTick
+			= [&emitter](const double nowTs, const wirewatch::DropCounters &drops) { emitter.onTick(nowTs, drops); };
+		error = wirewatch::captureLive(live->interfaceName, onPacket, onTick, stop);
+	} else {
+		error = wirewatch::replayPcap(std::get<wirewatch::ReplaySource>(options.source).path, onPacket, stop);
 	}
-
-	// else, replay from a .pcap
-	const auto &replay = std::get<wirewatch::ReplaySource>(options.source);
-	return exitCode(wirewatch::replayPcap(replay.path, onPacket, stop));
+	emitter.finish();
+	return exitCode(error);
 }

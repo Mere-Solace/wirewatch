@@ -8,8 +8,9 @@
 
 namespace wirewatch {
 
-	// Blocks until stop is set. onPacket is not called after this returns.
-	[[nodiscard]] std::optional<CaptureError> captureLive(
-		const std::string &interfaceName, const PacketHandler &onPacket, const std::atomic<bool> &stop);
+	// Blocks until stop is set. onPacket runs on the capture library's thread and onTick on the caller's, so the two
+	// can run at once. Neither is called after this returns.
+	[[nodiscard]] std::optional<CaptureError> captureLive(const std::string &interfaceName, const PacketHandler &onPacket,
+		const TickHandler &onTick, const std::atomic<bool> &stop);
 
 } // namespace wirewatch

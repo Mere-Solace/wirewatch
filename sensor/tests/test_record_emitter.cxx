@@ -26,6 +26,8 @@ namespace {
 	constexpr std::uint16_t CLIENT_PORT = 50000;
 	constexpr std::uint16_t TXID = 0x1234;
 
+	constexpr double STATS_INTERVAL_SECONDS = 1.0;
+
 	std::vector<nlohmann::json> lines(const std::string &text) {
 		std::vector<nlohmann::json> records;
 		std::istringstream in{text};
@@ -35,14 +37,52 @@ namespace {
 		return records;
 	}
 
-	// Feeds each frame to one emitter at its time and returns the records written.
-	std::vector<nlohmann::json> emit(const std::vector<std::pair<timespec, Bytes>> &timedFrames) {
+	std::vector<nlohmann::json> ofType(const std::vector<nlohmann::json> &records, const std::string_view type) {
+		std::vector<nlohmann::json> matching;
+		for (const nlohmann::json &record : records) {
+			if (record.at("type").get<std::string>() == type) {
+				matching.push_back(record);
+			}
+		}
+		return matching;
+	}
+
+	std::vector<nlohmann::json> withoutStats(const std::vector<nlohmann::json> &records) {
+		std::vector<nlohmann::json> kept;
+		for (const nlohmann::json &record : records) {
+			if (record.at("type") != "stats") {
+				kept.push_back(record);
+			}
+		}
+		return kept;
+	}
+
+	// Feeds each frame to one emitter at its time, finishes it, and returns every record written.
+	std::vector<nlohmann::json> emitAll(const std::vector<std::pair<timespec, Bytes>> &timedFrames) {
 		std::ostringstream out;
-		wirewatch::RecordEmitter emitter{out};
+		wirewatch::RecordEmitter emitter{out, STATS_INTERVAL_SECONDS, wirewatch::StatsClock::PacketTime};
 		for (const auto &[time, frame] : timedFrames) {
 			pcpp::RawPacket raw{frame.data(), static_cast<int>(frame.size()), time, false};
 			emitter.onPacket(raw);
 		}
+		emitter.finish();
+		return lines(out.str());
+	}
+
+	// The records written, stats left out.
+	std::vector<nlohmann::json> emit(const std::vector<std::pair<timespec, Bytes>> &timedFrames) {
+		return withoutStats(emitAll(timedFrames));
+	}
+
+	std::vector<nlohmann::json> replayFixture(const char *name) {
+		const std::filesystem::path fixture = std::filesystem::path{WIREWATCH_TESTDATA_DIR} / name;
+		std::ostringstream out;
+		wirewatch::RecordEmitter emitter{out, STATS_INTERVAL_SECONDS, wirewatch::StatsClock::PacketTime};
+		const std::atomic<bool> stop{false};
+		const std::optional<wirewatch::CaptureError> error
+			= wirewatch::replayPcap(fixture, [&emitter](pcpp::RawPacket &raw) { emitter.onPacket(raw); }, stop);
+		REQUIRE_FALSE(error.has_value());
+		emitter.finish();
 		return lines(out.str());
 	}
 
@@ -66,17 +106,8 @@ namespace {
 } // namespace
 
 TEST_CASE("replaying the handshake fixture writes one packet record per packet, UDP included") {
-	const std::filesystem::path fixture = std::filesystem::path{WIREWATCH_TESTDATA_DIR} / "tcp_handshake.pcap";
-	std::ostringstream out;
-	wirewatch::RecordEmitter emitter{out};
-	const std::atomic<bool> stop{false};
-
-	const std::optional<wirewatch::CaptureError> error
-		= wirewatch::replayPcap(fixture, [&emitter](pcpp::RawPacket &raw) { emitter.onPacket(raw); }, stop);
-	REQUIRE_FALSE(error.has_value());
-
 	// The UDP packet is DNS with no question, so it gives a packet record and no dns record.
-	const std::vector<nlohmann::json> records = lines(out.str());
+	const std::vector<nlohmann::json> records = withoutStats(replayFixture("tcp_handshake.pcap"));
 	REQUIRE(records.size() == 5);
 	for (const nlohmann::json &record : records) {
 		CHECK(record.at("type") == "packet");
@@ -144,4 +175,65 @@ TEST_CASE("a name that is not valid UTF-8 is written with replacement characters
 	});
 	REQUIRE(records.size() == 3);
 	CHECK(records[2].at("qname") == "bad\xef\xbf\xbd\xef\xbf\xbd.example");
+}
+
+TEST_CASE("replaying a file writes stats whose packets add up to every frame in it") {
+	const std::vector<nlohmann::json> records = replayFixture("tcp_handshake.pcap");
+	const std::vector<nlohmann::json> stats = ofType(records, "stats");
+	REQUIRE_FALSE(stats.empty());
+	std::uint64_t packets = 0;
+	std::uint64_t bytes = 0;
+	for (const nlohmann::json &record : stats) {
+		packets += record.at("packets").get<std::uint64_t>();
+		bytes += record.at("bytes").get<std::uint64_t>();
+		CHECK(record.at("drops_kernel") == 0);
+		CHECK(record.at("decode_errors") == 0);
+	}
+	CHECK(packets == 5);
+	std::uint64_t frameBytes = 0;
+	for (const nlohmann::json &packet : ofType(records, "packet")) {
+		frameBytes += packet.at("frame_len").get<std::uint64_t>();
+	}
+	CHECK(bytes == frameBytes);
+	CHECK(records.back().at("type") == "stats"); // finish() writes the interval in progress last
+}
+
+TEST_CASE("stats intervals follow packet timestamps, with a record for an interval that had none") {
+	const Bytes ping = concat({ethernet(ETHERTYPE_IPV4), ipv4(IPPROTO_ICMP_, 8), icmpEchoRequest()});
+	const std::vector<nlohmann::json> records = emitAll({{CAPTURE_TIME, ping}, {after(2), ping}});
+	REQUIRE(records.size() == 5);
+	CHECK(records[0].at("type") == "packet");
+	CHECK(records[1].at("type") == "stats");
+	CHECK(records[1].at("packets") == 1);
+	CHECK(records[1].at("ts").get<double>() == doctest::Approx(1764547201.5));
+	CHECK(records[2].at("type") == "stats");
+	CHECK(records[2].at("packets") == 0);
+	CHECK(records[3].at("type") == "packet");
+	CHECK(records[4].at("type") == "stats");
+	CHECK(records[4].at("packets") == 1);
+}
+
+TEST_CASE("a frame cut short counts as a decode error and still counts as a packet") {
+	const Bytes runt(10, 0);
+	const std::vector<nlohmann::json> stats = ofType(emitAll({{CAPTURE_TIME, runt}}), "stats");
+	REQUIRE(stats.size() == 1);
+	CHECK(stats[0].at("packets") == 1);
+	CHECK(stats[0].at("decode_errors") == 1);
+}
+
+TEST_CASE("with Ticks, intervals close on ticks and carry the drop increase") {
+	std::ostringstream out;
+	wirewatch::RecordEmitter emitter{out, STATS_INTERVAL_SECONDS, wirewatch::StatsClock::Ticks};
+	const double start = 1764547200.0;
+	emitter.onTick(start, {.kernel = 10, .byInterface = 0});
+	const Bytes ping = concat({ethernet(ETHERTYPE_IPV4), ipv4(IPPROTO_ICMP_, 8), icmpEchoRequest()});
+	pcpp::RawPacket raw{ping.data(), static_cast<int>(ping.size()), after(500), false}; // packet time is ignored
+	emitter.onPacket(raw);
+	emitter.onTick(start + 1.05, {.kernel = 13, .byInterface = 0});
+
+	const std::vector<nlohmann::json> stats = ofType(lines(out.str()), "stats");
+	REQUIRE(stats.size() == 1);
+	CHECK(stats[0].at("packets") == 1);
+	CHECK(stats[0].at("drops_kernel") == 3);
+	CHECK(stats[0].at("ts").get<double>() == doctest::Approx(start + 1.0));
 }
