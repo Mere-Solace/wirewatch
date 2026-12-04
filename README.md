@@ -126,7 +126,7 @@ Then capture live until stdin closes or Ctrl+C, or replay a pcap file and exit:
 ./build/bin/sensor --read ../testdata/tcp_handshake.pcap
 ```
 
-To replay a pcap through the whole app: `uv run scripts/dev.py --read testdata/tcp_handshake.pcap`.
+To replay a pcap through the whole app: `uv run scripts/dev.py --read testdata/tcp_handshake.pcap`. Add `--realtime` to replay it at the pace it was captured instead of all at once.
 
 > **Linux:** a plain CMake build runs `sudo setcap` on the sensor after linking, so it may ask for your password. If that fails, or you configured with `-DWIREWATCH_SETCAP=OFF`, grant it yourself after every build: `sudo setcap cap_net_raw,cap_net_admin=eip build/bin/sensor`.
 

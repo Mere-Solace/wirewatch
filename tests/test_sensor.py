@@ -49,11 +49,28 @@ def test_exactly_one_source_is_required() -> None:
 		_ = list(read_records())
 
 
-def test_sample_every_is_passed_to_the_sensor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_realtime_needs_a_pcap() -> None:
+	with pytest.raises(ValueError, match="realtime without pcap"):
+		_ = list(read_records(interface="lo", realtime=True))
+
+
+def args_sensor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+	"""Point WIREWATCH_SENSOR at a script that writes its arguments as JSON to the returned file."""
 	args_file = tmp_path / "args.json"
 	script = tmp_path / "sensor"
 	_ = script.write_text(f"#!{sys.executable}\nimport json, sys\njson.dump(sys.argv[1:], open({str(args_file)!r}, 'w'))\n")
 	script.chmod(script.stat().st_mode | stat.S_IXUSR)
 	monkeypatch.setenv("WIREWATCH_SENSOR", str(script))
+	return args_file
+
+
+def test_sample_every_is_passed_to_the_sensor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	args_file = args_sensor(tmp_path, monkeypatch)
 	_ = list(read_records(pcap=tmp_path / "x.pcap", sample_every=10))
 	assert json.loads(args_file.read_text()) == ["--read", str(tmp_path / "x.pcap"), "--sample", "10"]
+
+
+def test_realtime_is_passed_to_the_sensor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	args_file = args_sensor(tmp_path, monkeypatch)
+	_ = list(read_records(pcap=tmp_path / "x.pcap", realtime=True))
+	assert json.loads(args_file.read_text()) == ["--read", str(tmp_path / "x.pcap"), "--realtime", "--sample", "1"]
