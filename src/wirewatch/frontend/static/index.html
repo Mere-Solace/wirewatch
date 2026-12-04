@@ -59,6 +59,21 @@
 			</div>
 		</section>
 
+		<section class="panel span-12 health-panel" aria-labelledby="health-heading">
+			<header class="panel-head"><h2 id="health-heading">Network health</h2><span id="health-time" class="now mono"></span></header>
+			<p id="no-health" class="empty">No health score yet. It comes from connection timing and DNS results.</p>
+			<div id="health" class="health-bar" hidden>
+				<span id="health-score" class="score mono"></span>
+				<p id="health-cause"></p>
+				<dl class="metrics">
+					<div><dt>Handshake RTT</dt><dd id="health-rtt" class="mono"></dd></div>
+					<div><dt>Retransmissions</dt><dd id="health-retransmissions" class="mono"></dd></div>
+					<div><dt>DNS failures</dt><dd id="health-dns-failures" class="mono"></dd></div>
+				</dl>
+				<ul id="health-segments" class="segments" aria-label="Status of each part of the path"></ul>
+			</div>
+		</section>
+
 		<section class="panel span-7 map-panel" aria-labelledby="conversations-heading">
 			<header class="panel-head">
 				<h2 id="conversations-heading">Conversations</h2><span id="conversation-count" class="count mono"></span>
@@ -147,25 +162,6 @@
 				<p id="no-alerts" class="empty">No alerts. New ones also pop up in the corner as soon as a detector sees them.</p>
 			</section>
 
-			<section class="panel" aria-labelledby="health-heading">
-				<header class="panel-head"><h2 id="health-heading">Network health</h2><span id="health-time" class="now mono"></span></header>
-				<p id="no-health" class="empty">No health score yet. It comes from connection timing and DNS results.</p>
-				<div id="health" class="panel-body" hidden>
-					<div class="health-summary">
-						<span id="health-score" class="score mono"></span>
-						<p id="health-cause"></p>
-					</div>
-					<dl class="metrics">
-						<div><dt>Handshake RTT</dt><dd id="health-rtt" class="mono"></dd></div>
-						<div><dt>Retransmissions</dt><dd id="health-retransmissions" class="mono"></dd></div>
-						<div><dt>DNS failures</dt><dd id="health-dns-failures" class="mono"></dd></div>
-					</dl>
-					<table class="segments">
-						<thead><tr><th>Segment</th><th>Status</th><th class="num">RTT</th><th class="num">Loss</th></tr></thead>
-						<tbody id="health-segments"></tbody>
-					</table>
-				</div>
-			</section>
 		</div>
 
 		<section class="panel span-12 packets-panel" aria-labelledby="packet-list-heading">
