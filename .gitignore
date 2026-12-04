@@ -106,3 +106,6 @@ CLAUDE.local.md
 # ===== node =====
 node_modules/
 dist/
+
+# built slide decks; CI publishes them as releases
+docs/slides/*.pdf
