@@ -189,6 +189,7 @@
     - One 0–100 score and a sentence saying why
     - A status for each segment: this PC, internet, DNS
     - Passive inputs over a 30 s window: capture drops, TCP handshake RTT, retransmissions, DNS failures
+    - A full-width bar above the map; hover a segment for what it means
     #why[users want a verdict first, details second]
   ],
   shot("img/health.png"),
@@ -201,8 +202,11 @@
   column-gutter: 0.9cm,
   align: horizon,
   [
-    - One tile per device-to-service conversation
+    #set text(size: 17pt)
+    - One tile per device-to-service conversation, active in the last 15 s
     - Area is total bytes, color is the current rate
+    - A plain-language category with the reason: web, streaming, DNS, email, failed...
+    - The device's maker, from its MAC address
     - Select a tile for its rate history and totals
     #why[a picture of who is using the network, not a list of 5-tuples]
   ],
@@ -216,26 +220,32 @@
   column-gutter: 0.8cm,
   align: horizon,
   [
-    #set text(size: 15pt)
+    #set text(size: 11.5pt)
     #data-table(
       (auto, 1fr),
       ([Detector], [Catches]),
       [Port scan], [one host probing many ports in a short window],
+      [Stealth scan], [NULL, FIN and Xmas probes only scanning tools send],
+      [Host sweep], [one port tried on many devices in one network],
+      [SYN flood], [far more connection attempts on one service than any client sends],
       [ARP spoofing], [an IP address that moves to a different MAC address],
+      [New device], [a MAC address never seen on the network before],
+      [Beaconing], [contacts on a steady timer, the way malware checks in],
+      [Large transfer], [a device uploading an unusual amount to one address],
       [DNS failures], [lookups that time out, or that the server refuses],
       [Canary port], [any connection to a port nothing normal uses (telnet)],
     )
   ],
   shot("img/alerts.png"),
 )
-#v(0.3cm)
+#v(0.2cm)
 #card[Every alert says *what* happened, *why* it matters, and what to do *next*]
 
 == Live packets
 
 #[
-  #set text(size: 16pt)
-  #align(center, shot("img/packets.png", width: 74%))
+  #set text(size: 14.5pt)
+  #align(center, shot("img/packets.png", width: 70%))
   #v(-0.1cm)
   #grid(
     columns: (1fr, 1fr),
@@ -243,9 +253,10 @@
     [
       - Newest first, with DNS names instead of IPs
       - Filter like Wireshark: `dns`, `443`, `syn`, `!udp`
-      - `--sample N` shows 1 in N packets; flows, DNS, ARP and stats still see every packet
+      - Rows colored by kind, with a legend and an overview strip; hover the flags for what they mean
     ],
     [
+      - `--sample N` shows 1 in N packets; flows, DNS, ARP and stats still see every packet
       - Save a capture with `--write`, replay it with `--read`
       - Capture only what you need: `--filter 'tcp port 443'`
       - Runs on Windows, macOS and Linux with one command
@@ -284,30 +295,34 @@
     #set text(size: 17pt)
     - 5 record types with JSON schemas
     - Flow tracking, DNS matching, ARP and stats in the sensor
-    - 4 detectors and a health score
+    - 10 detectors and a health score
     - A live dashboard
-    - 143 Python tests and 126 C++ test cases
-    - About 9,600 lines of code, 39 merged PRs
+    - 287 Python tests and 133 C++ test cases
+    - About 13,500 lines of code, 51 merged PRs
   ],
 )
 
 == Current status
 
-#grid(
-  columns: (1fr, 1fr),
-  column-gutter: 1cm,
-  card(title: [Working], height: 7cm)[
-    - Live capture and pcap replay
-    - Flow, DNS, ARP and stats records
-    - Health score, 4 detectors
-    - Dashboard: health, map, alerts, packets, charts
-  ],
-  card(title: [In progress], height: 7cm)[
-    - Conversation categories (issue 60)
-    - Port scan detection from flow records (issue 39)
-    - Lab traffic generator (issue 28)
-  ],
-)
+#[
+  #set text(size: 17pt)
+  #grid(
+    columns: (1fr, 1fr),
+    column-gutter: 1cm,
+    card(title: [Working], height: 7cm)[
+      - Live capture and pcap replay
+      - Flow, DNS, ARP and stats records
+      - Health score, 10 detectors, a demo pcap for each new one
+      - Conversation categories and device makers
+      - Dashboard: health, map, alerts, packets, charts
+    ],
+    card(title: [In progress], height: 7cm)[
+      - Port scan detection from flow records (issue 39)
+      - Lab traffic generator in Docker (issue 28)
+      - Tuning detector thresholds on real traffic
+    ],
+  )
+]
 
 == Demo
 
@@ -334,11 +349,11 @@
   #data-table(
     (auto, auto, auto, auto, 1fr),
     ([Member], [Team], [Commits], [PRs merged], [Contributed]),
-    [Brendan Moore], [Capture & Metrics], [84], [29], [Sensor, record format, dashboard, health score],
+    [Brendan Moore], [Capture & Metrics], [102], [40], [Sensor, record format, dashboard, health score, categories],
     [Connor Jusino], [Capture & Metrics], [3], [1], [First version of the health score],
     [Kai Glaza], [Threat Detection], [15], [5], [4 detectors, first dashboard server, project management],
     [Evan McIntyre], [Threat Detection], [3], [1], [Test traffic generator],
-    [Maitri Patel], [Threat Detection], [8], [-], [First port scan rule],
+    [Maitri Patel], [Threat Detection], [22], [1], [6 detectors, lab generators, demo pcaps, first port scan rule],
     [Joshua Young], [Data & Dashboard], [9], [3], [Conversation tracker, live packet list],
     [Juan D. Ferreira], [Data & Dashboard], [-], [-], [Design deck, app mockups, MVP requirements],
   )
@@ -375,12 +390,12 @@
     column-gutter: 0.6cm,
     card(title: [Technical], height: 6.2cm)[
       - Wi-Fi link readings in the health score
-      - More detectors, using flow records
-      - Traffic categories ("video", "updates")
+      - Port scan detection from flow records
+      - IPv6 for new device, beaconing, large transfer
     ],
     card(title: [Validation], height: 6.2cm)[
       - Lab traffic generator in Docker
-      - Replay known-bad pcaps in CI
+      - Replay the demo pcaps in CI
       - Compare scores against real outages
     ],
     card(title: [Market], height: 6.2cm)[
