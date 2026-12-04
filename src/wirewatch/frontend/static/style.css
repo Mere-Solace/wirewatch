@@ -175,6 +175,7 @@ h2 { margin: 0; color: var(--muted); font-size: 12px; font-weight: 600; letter-s
 
 /* ---- charts ---- */
 .chart-wrap { position: relative; min-height: 150px; padding: 6px 4px 2px; }
+.chart-explain { min-height: 2.9em; margin: 0; padding: 2px 12px 8px; color: var(--muted); font-size: 13px; }
 .chart-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--panel); }
 .uplot { font-family: var(--mono); }
 .u-legend { color: var(--muted); font-size: 12px; }
@@ -197,7 +198,8 @@ h2 { margin: 0; color: var(--muted); font-size: 12px; font-weight: 600; letter-s
 	background: var(--panel); border: 1px solid var(--muted); color: var(--fg); font-size: 13px;
 }
 .tip .tip-name { font-weight: 600; }
-.tip .tip-why { margin-top: 2px; color: var(--muted); }
+.tip .tip-why { margin-top: 3px; color: var(--muted); }
+.tip .tip-why + .tip-why { margin-top: 2px; }
 .tip dl { display: grid; grid-template-columns: auto auto; gap: 1px 12px; margin: 4px 0 0; }
 .toasts { position: fixed; z-index: 20; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; width: 340px; }
 .toast {
@@ -285,6 +287,8 @@ h4 { margin: 14px 0 4px; color: var(--muted); font-size: 12px; font-weight: 500;
 	border: 1px solid var(--line); border-left: 4px solid currentColor;
 }
 .segment-name { color: var(--fg); font-weight: 500; }
+.segment, .metrics div { cursor: help; }
+.metrics dt { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
 .segment-status { font-weight: 600; }
 .segment-figures { color: var(--muted); font-size: 13px; }
 .segment-figures:empty { display: none; }

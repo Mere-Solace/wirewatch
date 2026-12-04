@@ -7,6 +7,7 @@
 
 import { setDetail, currentDetail } from "./details.js";
 import { $, bytes, cell, clockTime, count, dateTime } from "./format.js";
+import { hideTip, showTip, tipFigures, tipText, tipTitle } from "./tip.js";
 
 const RATE_WINDOW_S = 15;  // starting guess: longer than the 10 s flow age limit, so one flow ending isn't the whole rate
 // the map shows only conversations whose total grew this recently; longer than the 10 s flow age limit, so a busy
@@ -158,7 +159,7 @@ export function drawConversations(conversations) {
 	$("conversation-count").textContent = listed.length > 0 ? `${active.length} active${quiet > 0 ? `, ${quiet} quiet` : ""}` : "";
 	$("no-conversations").textContent = listed.length === 0
 		? "No conversations yet. They appear within about 10 seconds of traffic."
-		: `Nothing active in the last ${ACTIVE_S} seconds. The ${quiet} quiet conversations are in the table view.`;
+		: `Nothing active in the last ${ACTIVE_S} seconds. ${quiet === 1 ? "The quiet conversation is" : `The ${quiet} quiet conversations are`} in the table view.`;
 	$("no-conversations").hidden = active.length > 0;
 	$("map").hidden = active.length === 0;
 	drawTable(now);
@@ -304,7 +305,7 @@ $("map").addEventListener("pointerenter", () => {
 });
 $("map").addEventListener("pointerleave", () => {
 	pointerOnMap = false;
-	$("map-tip").hidden = true;
+	hideTip();
 	if (heldPolls > 0) {
 		heldPolls = 0;
 		$("map-held").hidden = true;
@@ -313,42 +314,24 @@ $("map").addEventListener("pointerleave", () => {
 });
 $("map").addEventListener("pointermove", (event) => {
 	const tile = event.target.closest(".tile");
-	const tip = $("map-tip");
 	if (tile === null) {
-		tip.hidden = true;
+		hideTip();
 		return;
 	}
 	const entry = tracked.get(tile.dataset.key);
 	const { conversation } = entry;
-	const name = document.createElement("div");
-	name.className = "tip-name mono";
-	name.textContent = conversation.name;
-	const why = document.createElement("div");
-	why.className = "tip-why";
-	why.textContent = conversation.reason;
-	const figures = document.createElement("dl");
-	for (const [label, value] of [
-		["Device", conversation.device],
-		["Category", categoryText(conversation)],
-		["Protocol", conversation.proto],
-		["Rate now", rateText(rateAt(entry, Date.now() / 1000))],
-		["Total", bytes(conversation.bytes)],
-		["Packets", count(conversation.packets)],
-	]) {
-		const dt = document.createElement("dt");
-		dt.textContent = label;
-		const dd = document.createElement("dd");
-		dd.className = "mono";
-		dd.textContent = value;
-		figures.append(dt, dd);
-	}
-	tip.replaceChildren(name, why, figures);
-	tip.hidden = false;
-	// keep the tip inside the window
-	const { innerWidth, innerHeight } = window;
-	const box = tip.getBoundingClientRect();
-	tip.style.left = `${Math.min(event.clientX + 14, innerWidth - box.width - 8)}px`;
-	tip.style.top = `${Math.min(event.clientY + 14, innerHeight - box.height - 8)}px`;
+	showTip(event, [
+		tipTitle(conversation.name),
+		tipText(conversation.reason),
+		tipFigures([
+			["Device", conversation.device],
+			["Category", categoryText(conversation)],
+			["Protocol", conversation.proto],
+			["Rate now", rateText(rateAt(entry, Date.now() / 1000))],
+			["Total", bytes(conversation.bytes)],
+			["Packets", count(conversation.packets)],
+		]),
+	]);
 });
 // the map's size follows the window, so lay the tiles out again when it changes
 new ResizeObserver(() => {

@@ -43,6 +43,7 @@
 				<div id="packets-chart" class="chart" role="img" aria-label="Packets per second over the last five minutes"></div>
 				<p id="packets-empty" class="empty chart-empty">Waiting for stats from the sensor.</p>
 			</div>
+			<p id="packets-explain" class="chart-explain" aria-live="off"></p>
 		</section>
 		<section class="panel span-4 chart-panel" aria-labelledby="bytes-heading">
 			<header class="panel-head"><h2 id="bytes-heading">Bytes per second</h2><span id="bytes-now" class="now mono"></span></header>
@@ -50,6 +51,7 @@
 				<div id="bytes-chart" class="chart" role="img" aria-label="Bytes per second over the last five minutes"></div>
 				<p id="bytes-empty" class="empty chart-empty">Waiting for stats from the sensor.</p>
 			</div>
+			<p id="bytes-explain" class="chart-explain" aria-live="off"></p>
 		</section>
 		<section class="panel span-4 chart-panel" aria-labelledby="drops-heading">
 			<header class="panel-head"><h2 id="drops-heading">Drops per second</h2><span id="drops-now" class="now mono" title="Kernel / interface / output"></span></header>
@@ -57,6 +59,7 @@
 				<div id="drops-chart" class="chart" role="img" aria-label="Drops per second: packets by the kernel and the interface, records by the sensor when the app fell behind"></div>
 				<p id="drops-empty" class="empty chart-empty">Waiting for stats from the sensor.</p>
 			</div>
+			<p id="drops-explain" class="chart-explain" aria-live="off"></p>
 		</section>
 
 		<section class="panel span-12 health-panel" aria-labelledby="health-heading">
@@ -188,7 +191,7 @@
 	</main>
 
 	<div id="toasts" class="toasts" aria-live="polite"></div>
-	<div id="map-tip" class="tip" role="tooltip" hidden></div>
+	<div id="tip" class="tip" role="tooltip" hidden></div>
 
 	<details id="raw-panel">
 		<summary>Raw /api/state</summary>

@@ -5,8 +5,10 @@
 // the newest row already drawn, and the list keeps at most MAX_ROWS rows, so a busy network costs one batch of new
 // rows per poll rather than a rebuild of the whole list.
 
-import { $, cell, count, dateTime } from "./format.js";
+import { $, bytes, cell, count, dateTime } from "./format.js";
+import { flagsText, portText, protoText } from "./explain.js";
 import { parseFilter } from "./packet_filter.js";
+import { hideTip, showTip, tipFigures, tipText, tipTitle } from "./tip.js";
 
 const MAX_ROWS = 500;  // server.RECENT: older rows would have no packet behind them on the server
 const SCROLL_SLACK_PX = 4;  // scrolled less than this from the top still counts as at the top
@@ -15,6 +17,7 @@ const PROTO_CLASSES = { tcp: "proto-tcp", udp: "proto-udp", icmp: "proto-icmp", 
 
 let latest = [];  // packets from the latest poll, oldest first
 let names = {};  // address -> DNS name, from the latest poll
+let conversationOf = new Map();  // flow id -> the conversation listing it, from the latest poll
 let filter = null;  // parseFilter's test for the filter box, null when it is empty
 const shownFor = new WeakMap();  // row -> { packet, names: { src, dst } }, what the filter tests
 let packetsAdded = 0;  // the server's packets_added from the latest poll
@@ -33,7 +36,7 @@ function pad(n, width = 2) {
 	return String(n).padStart(width, "0");
 }
 
-// local time with milliseconds; the hover title has the full date
+// local time with milliseconds; the hover tip has the full date
 function timeWithMs(ts) {
 	const d = new Date(ts * 1000);
 	return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
@@ -50,11 +53,11 @@ function protoCell(proto) {
 	return td;
 }
 
-// the DNS name when one is known, like Wireshark's name resolution; the address stays in the hover title
+// the DNS name when one is known, like Wireshark's name resolution; the hover tip shows the address
 function addrCell(address) {
 	const name = names[address];
 	if (name === undefined) return cell(address, "mono addr");
-	const td = cell(name, "mono addr named", address);
+	const td = cell(name, "mono addr named");
 	td.dataset.address = address;
 	return td;
 }
@@ -63,12 +66,9 @@ function addrCell(address) {
 export function packetRow(packet) {
 	const row = document.createElement("tr");
 	const reset = packet.proto === "tcp" && (packet.tcp_flags ?? "").includes("R");
-	if (reset) {
-		row.className = "reset";
-		row.title = "TCP reset: the connection was refused or cut off";
-	}
+	if (reset) row.className = "reset";
 	row.append(
-		cell(timeWithMs(packet.ts), "mono", dateTime(packet.ts)),
+		cell(timeWithMs(packet.ts), "mono"),
 		addrCell(packet.src_ip),
 		addrCell(packet.dst_ip),
 		protoCell(packet.proto),
@@ -106,9 +106,11 @@ function drawFilterCount() {
  * The sampling note comes from the app's --sample N, and the empty message uses the sensor's packet total. names maps
  * an address to its DNS name; a row keeps the names known when it was drawn.
  */
-export function drawPackets(packets, added, sampleEvery, packetTotal, packetNames) {
+export function drawPackets(packets, added, sampleEvery, packetTotal, packetNames, conversations) {
 	latest = packets;
 	names = packetNames ?? {};
+	conversationOf = new Map((conversations ?? []).flatMap((conversation) =>
+		conversation.flow_ids.map((flowId) => [flowId, conversation])));
 	packetsAdded = added;
 	drawSampling(sampleEvery);
 	if (latest.length === 0) {
@@ -198,6 +200,54 @@ function release() {
 		drawNew();
 	}
 }
+
+// ---- hover: what the packet's fields mean, and the conversation it belongs to ----
+
+function conversationLines(packet) {
+	if (packet.flow_id === null) return [tipText("Part of a connection that already ended, so no conversation counts it.")];
+	const conversation = conversationOf.get(packet.flow_id);
+	if (conversation === undefined) {
+		return [tipText("Its conversation is not among the busiest ones the map lists right now.")];
+	}
+	return [
+		tipTitle(`Conversation: ${conversation.name}`),
+		tipFigures([
+			["Total", bytes(conversation.bytes)],
+			["Packets", count(conversation.packets)],
+			["Ports", conversation.ports.join(", ") || "-"],
+		]),
+		tipText(conversation.reason),
+	];
+}
+
+function packetTip(event, row) {
+	const shown = shownFor.get(row);
+	if (shown === undefined) return;
+	const { packet } = shown;
+	const named = (address, name) => (name === undefined ? address : `${name} (${address})`);
+	const lines = [
+		tipTitle(`${named(packet.src_ip, shown.names.src)} → ${named(packet.dst_ip, shown.names.dst)}`),
+		tipText(`${dateTime(packet.ts)}, ${count(packet.frame_len)} bytes on the wire.`),
+		tipText(protoText(packet.proto)),
+	];
+	const flags = flagsText(packet.tcp_flags);
+	if (flags !== null) lines.push(tipText(flags));
+	for (const port of [packet.src_port, packet.dst_port]) {
+		const text = portText(port);
+		if (text !== null) lines.push(tipText(`Port ${text}.`));
+	}
+	showTip(event, [...lines, ...conversationLines(packet)]);
+}
+
+$("packet-list-rows").addEventListener("pointermove", (event) => {
+	const row = event.target.closest("tr");
+	if (row === null) {
+		hideTip();
+		return;
+	}
+	packetTip(event, row);
+});
+$("packet-list-rows").addEventListener("pointerleave", hideTip);
 
 $("packet-filter").addEventListener("input", applyFilter);
 $("packet-list-scroll").addEventListener("pointerenter", () => {
