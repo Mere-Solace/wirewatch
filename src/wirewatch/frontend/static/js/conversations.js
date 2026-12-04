@@ -19,8 +19,10 @@ const GAP_PX = 2;  // surface gap between tiles
 const SMALL_TILE = { width: 110, height: 44 };  // below this a tile shows only its name
 const TINY_TILE = { width: 40, height: 20 };  // below this a tile shows nothing; hover and the table still name it
 
-// conversation key -> { conversation, samples: [{t, bytes}], firstSeen, lastGrew, peak }
+// conversation key -> { conversation, samples: [{t, bytes}], firstSeen, lastGrew, peak }. lastGrew is null until the
+// page has seen the total grow.
 const tracked = new Map();
+let polled = false;  // a poll has been recorded since the page loaded
 let listed = [];  // keys in the latest poll, largest first
 let active = [];  // the keys in listed whose total grew within ACTIVE_S, largest first
 let selectedKey = null;
@@ -39,7 +41,8 @@ function record(conversations, now) {
 		const key = keyOf(conversation);
 		let entry = tracked.get(key);
 		if (entry === undefined) {
-			entry = { conversation, samples: [], firstSeen: now, lastGrew: now, peak: 0 };
+			// one that turns up later appeared because it grew; one already there when the page loaded may be long quiet
+			entry = { conversation, samples: [], firstSeen: now, lastGrew: polled ? now : null, peak: 0 };
 			tracked.set(key, entry);
 		}
 		const previous = entry.samples.at(-1);
@@ -50,6 +53,7 @@ function record(conversations, now) {
 		entry.peak = Math.max(entry.peak, rateAt(entry, now));
 		listed.push(key);
 	}
+	polled = true;
 	// forget conversations unlisted for longer than the history, except the one being looked at
 	for (const [key, entry] of tracked) {
 		if (key !== selectedKey && now - (entry.samples.at(-1)?.t ?? now) > HISTORY_S) tracked.delete(key);
@@ -135,7 +139,10 @@ export function drawConversations(conversations) {
 	const now = Date.now() / 1000;
 	record(conversations.slice().sort((a, b) => b.bytes - a.bytes), now);
 	// a quiet conversation keeps its totals here and on the server, so it comes back with them when it grows again
-	active = listed.filter((key) => now - tracked.get(key).lastGrew <= ACTIVE_S);
+	active = listed.filter((key) => {
+		const { lastGrew } = tracked.get(key);
+		return lastGrew !== null && now - lastGrew <= ACTIVE_S;
+	});
 	const quiet = listed.length - active.length;
 	$("conversation-count").textContent = listed.length > 0 ? `${active.length} active${quiet > 0 ? `, ${quiet} quiet` : ""}` : "";
 	$("no-conversations").textContent = listed.length === 0
@@ -262,7 +269,7 @@ function drawDetail(now) {
 		? `${((conversation.bytes / listedTotal) * 100).toFixed(1)} %` : "-";
 	$("conv-first").textContent = clockTime(entry.firstSeen);
 	$("conv-first").title = dateTime(entry.firstSeen);
-	$("conv-last").textContent = clockTime(entry.lastGrew);
+	$("conv-last").textContent = entry.lastGrew === null ? "not since the page opened" : clockTime(entry.lastGrew);
 	$("conv-gone").hidden = stillListed;
 	drawSpark(entry, now);
 }
