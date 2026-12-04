@@ -16,6 +16,8 @@ target_sources(sensor_tests
 		test_options.cxx
 		test_packet.cxx
 		test_packet_decode.cxx
+		test_pcap_replay.cxx
+		test_pcap_saver.cxx
 		test_record_emitter.cxx
 		test_record_writer.cxx
 		test_replay_clock.cxx

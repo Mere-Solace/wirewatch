@@ -54,8 +54,8 @@ namespace wirewatch {
 
 	} // namespace
 
-	std::optional<CaptureError> captureLive(const std::string &interfaceName, const PacketHandler &onPacket,
-		const TickHandler &onTick, const std::atomic<bool> &stop) {
+	std::optional<CaptureError> captureLive(const std::string &interfaceName, const std::string &filter,
+		const PacketHandler &onPacket, const TickHandler &onTick, const std::atomic<bool> &stop) {
 		pcpp::PcapLiveDevice *const dev = pcpp::PcapLiveDeviceList::getInstance().getDeviceByName(interfaceName);
 		if (dev == nullptr) {
 			return CaptureError{"No interface named '" + interfaceName
@@ -67,6 +67,10 @@ namespace wirewatch {
 				+ "': the sensor lacks capture permission or the interface is down. Run through scripts/dev.py, which grants permission, or pick another interface."};
 		}
 		const OpenDevice session{*dev};
+		if (!filter.empty() && !dev->setFilter(filter)) {
+			return CaptureError{"Capture filter '" + filter
+				+ "' is not valid BPF (libpcap's reason is above). Fix the expression, e.g. 'tcp port 443' or 'host 10.0.0.5', or drop --filter."};
+		}
 
 		const bool started = dev->startCapture(
 			[&onPacket](pcpp::RawPacket *raw, pcpp::PcapLiveDevice *, void *) {

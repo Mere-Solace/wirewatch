@@ -12,6 +12,7 @@ target_sources(capture
 	PRIVATE
 		devices.cxx
 		pcap_replay.cxx
+		pcap_saver.cxx
 		live_capture.cxx
 		record_emitter.cxx
 		record_writer.cxx
@@ -22,6 +23,7 @@ target_sources(capture
 		FILES
 			devices.hxx
 			pcap_replay.hxx
+			pcap_saver.hxx
 			live_capture.hxx
 			record_emitter.hxx
 			record_writer.hxx

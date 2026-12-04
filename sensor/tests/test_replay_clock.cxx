@@ -40,7 +40,7 @@ namespace {
 		int ticksAfterFirst = 0;
 		const auto started = std::chrono::steady_clock::now();
 		replayed.error = wirewatch::replayPcapRealtime(
-			path,
+			path, "",
 			[&replayed](pcpp::RawPacket &raw) {
 				replayed.packetTs.push_back(wirewatch::epochSeconds(raw.getPacketTimeStamp()));
 			},

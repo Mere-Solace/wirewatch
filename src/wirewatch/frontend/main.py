@@ -63,23 +63,44 @@ def main() -> None:
 		metavar="N",
 		help="show 1 in N packets in the packet feed (default: 1, all); flows, DNS, ARP and stats still see every packet",
 	)
+	_ = parser.add_argument(
+		"--filter",
+		metavar="EXPR",
+		help="only capture packets matching this BPF filter, e.g. 'tcp port 443' or 'host 10.0.0.5'",
+	)
+	_ = parser.add_argument(
+		"--write",
+		type=Path,
+		metavar="FILE",
+		help="also save every captured packet to FILE, a pcap ending in .pcap that --read can replay later",
+	)
 	_ = parser.add_argument("--port", type=int, help="dashboard port on 127.0.0.1 (default: 8000, or a free port if 8000 is taken)")
 	args = parser.parse_args()
 	pcap: Path | None = args.read
 	sample_every: int = args.sample
 	realtime: bool = args.realtime
+	capture_filter: str | None = args.filter
+	write: Path | None = args.write
 	if realtime and pcap is None:
 		parser.error("--realtime only applies to --read: a live capture is already in real time")
+	if write is not None and write.suffix != ".pcap":
+		parser.error(f"--write saves a classic pcap, so the file name must end in .pcap, got {write}")
 
 	if pcap is not None:
 		if not pcap.is_file():
 			sys.exit(f"No pcap file at {pcap}. Check the path passed to --read.")
-		records = read_records(pcap=pcap, sample_every=sample_every, realtime=realtime)
+		records = read_records(
+			pcap=pcap, sample_every=sample_every, realtime=realtime, capture_filter=capture_filter, write=write
+		)
 		source_label = f"Replaying {pcap}{' in real time' if realtime else ''}"
 	else:
 		interface = pick_interface(args.interface)
-		records = read_records(interface=interface, sample_every=sample_every)
+		records = read_records(interface=interface, sample_every=sample_every, capture_filter=capture_filter, write=write)
 		source_label = f"Capturing on {interface}"
+	if capture_filter:
+		source_label += f", only {capture_filter!r}"
+	if write is not None:
+		source_label += f", saving to {write}"
 
 	server.set_sample_every(sample_every)
 	listener = server.bind(args.port)

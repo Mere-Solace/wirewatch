@@ -1,3 +1,4 @@
+#include <filesystem>
 #include <string_view>
 #include <variant>
 #include <vector>
@@ -76,4 +77,22 @@ TEST_CASE("--realtime needs --read and is given once") {
 TEST_CASE("help and unknown flags") {
 	CHECK(std::holds_alternative<wirewatch::HelpRequested>(parse({"--help"})));
 	CHECK(isUsageError(parse({"--interface", "lo", "--bogus", "x"})));
+}
+
+TEST_CASE("--filter is empty by default and passes its expression through") {
+	CHECK(options(parse({"--read", "a.pcap"})).filter.empty());
+	CHECK(options(parse({"--interface", "lo", "--filter", "tcp port 443"})).filter == "tcp port 443");
+	CHECK(options(parse({"--filter", "udp", "--read", "a.pcap"})).filter == "udp");
+	CHECK(isUsageError(parse({"--read", "a.pcap", "--filter", "tcp", "--filter", "udp"})));
+	CHECK(isUsageError(parse({"--read", "a.pcap", "--filter"})));
+}
+
+TEST_CASE("--write takes a .pcap path that is not the file being read") {
+	CHECK_FALSE(options(parse({"--read", "a.pcap"})).writePath.has_value());
+	CHECK(options(parse({"--interface", "lo", "--write", "out.pcap"})).writePath == std::filesystem::path{"out.pcap"});
+	CHECK(options(parse({"--read", "a.pcap", "--write", "b.pcap"})).writePath == std::filesystem::path{"b.pcap"});
+	CHECK(isUsageError(parse({"--interface", "lo", "--write", "out.pcapng"})));
+	CHECK(isUsageError(parse({"--interface", "lo", "--write", "out"})));
+	CHECK(isUsageError(parse({"--read", "a.pcap", "--write", "./a.pcap"})));
+	CHECK(isUsageError(parse({"--interface", "lo", "--write", "a.pcap", "--write", "b.pcap"})));
 }

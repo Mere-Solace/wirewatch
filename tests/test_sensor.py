@@ -74,3 +74,18 @@ def test_realtime_is_passed_to_the_sensor(tmp_path: Path, monkeypatch: pytest.Mo
 	args_file = args_sensor(tmp_path, monkeypatch)
 	_ = list(read_records(pcap=tmp_path / "x.pcap", realtime=True))
 	assert json.loads(args_file.read_text()) == ["--read", str(tmp_path / "x.pcap"), "--realtime", "--sample", "1"]
+
+
+def test_filter_and_write_are_passed_to_the_sensor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	args_file = args_sensor(tmp_path, monkeypatch)
+	out = tmp_path / "out.pcap"
+	_ = list(read_records(interface="eth0", capture_filter="tcp port 443", write=out))
+	assert json.loads(args_file.read_text()) == [
+		"--interface", "eth0", "--sample", "1", "--filter", "tcp port 443", "--write", str(out),
+	]
+
+
+def test_no_filter_or_write_by_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	args_file = args_sensor(tmp_path, monkeypatch)
+	_ = list(read_records(interface="eth0"))
+	assert json.loads(args_file.read_text()) == ["--interface", "eth0", "--sample", "1"]
