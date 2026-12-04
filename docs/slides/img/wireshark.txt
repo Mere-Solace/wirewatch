@@ -1,0 +1,22 @@
+    1   0.000000    10.0.0.45 → 75.75.75.75  DNS 74 Standard query 0x5bd9 A www.python.org
+    2   0.016404    10.0.0.45 → 75.75.75.75  DNS 74 Standard query 0x12a3 A cdn.kernel.org
+    3   0.020649  75.75.75.75 → 10.0.0.45    DNS 183 Standard query response 0x5bd9 A www.pyth
+    4   0.027027    10.0.0.45 → 151.101.0.223 TCP 66 55927 → 443 [SYN] Seq=0 Win=65535 Len=0
+    5   0.040950 151.101.0.223 → 10.0.0.45    TCP 66 443 → 55927 [SYN, ACK] Seq=0 Ack=1 Win=
+    6   0.041244    10.0.0.45 → 151.101.0.223 TCP 54 55927 → 443 [ACK] Seq=1 Ack=1 Win=65280
+    7   0.041959  75.75.75.75 → 10.0.0.45    DNS 140 Standard query response 0x12a3 A cdn.kern
+    8   0.047475    10.0.0.45 → 151.101.0.223 TLSv1.2 515 Client Hello (SNI=www.python.org)
+    9   0.047874    10.0.0.45 → 151.101.13.176 TCP 66 55928 → 443 [SYN] Seq=0 Win=65535 Len=
+   10   0.057105 151.101.0.223 → 10.0.0.45    TCP 54 443 → 55927 [ACK] Seq=1 Ack=462 Win=147
+   11   0.057583 151.101.0.223 → 10.0.0.45    TLSv1.3 1510 Server Hello, Change Cipher Spec, A
+   12   0.057590 151.101.13.176 → 10.0.0.45    TCP 66 443 → 55928 [SYN, ACK] Seq=0 Ack=1 Win
+   13   0.057599 151.101.0.223 → 10.0.0.45    TCP 1510 443 → 55927 [ACK] Seq=1457 Ack=462 Wi
+   14   0.057606 151.101.0.223 → 10.0.0.45    TCP 1510 443 → 55927 [PSH, ACK] Seq=2913 Ack=4
+   15   0.057946    10.0.0.45 → 151.101.13.176 TCP 54 55928 → 443 [ACK] Seq=1 Ack=1 Win=6528
+   16   0.058006    10.0.0.45 → 151.101.0.223 TCP 54 55927 → 443 [ACK] Seq=462 Ack=4369 Win=
+   17   0.058045 151.101.0.223 → 10.0.0.45    TLSv1.3 777 Application Data, Application Data, 
+   18   0.064778    10.0.0.45 → 151.101.13.176 TLSv1.2 515 Client Hello (SNI=cdn.kernel.org)
+   19   0.065954    10.0.0.45 → 151.101.0.223 TLSv1.3 118 Change Cipher Spec, Application Data
+   20   0.066138    10.0.0.45 → 151.101.0.223 TLSv1.3 195 Application Data
+   21   0.083449 151.101.0.223 → 10.0.0.45    TCP 54 443 → 55927 [ACK] Seq=5092 Ack=526 Win=
+   22   0.083716 151.101.13.176 → 10.0.0.45    TCP 54 443 → 55928 [ACK] Seq=1 Ack=462 Win=14

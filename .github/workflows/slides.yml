@@ -1,0 +1,49 @@
+# Builds the pitch deck in docs/slides/ to PDF.
+# A pull request that touches the deck gets the PDF as a workflow artifact.
+# Pushing a tag named slides-* publishes the PDF as a GitHub release, e.g.
+#   git tag slides-2026-12-04 && git push origin slides-2026-12-04
+name: slides
+
+on:
+  pull_request:
+    paths:
+      - "docs/slides/**"
+      - ".github/workflows/slides.yml"
+  push:
+    tags:
+      - "slides-*"
+  workflow_dispatch:
+
+permissions:
+  contents: write  # gh release create
+
+jobs:
+  build:
+    # Windows, for the Segoe UI and Consolas fonts the deck is set in
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: typst-community/setup-typst@v5
+        with:
+          typst-version: "0.15.1"
+
+      - name: Compile
+        run: typst compile docs/slides/main.typ wirewatch-pitch.pdf
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wirewatch-pitch
+          path: wirewatch-pitch.pdf
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/slides-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" wirewatch-pitch.pdf \
+            --title "Pitch deck ($GITHUB_REF_NAME)" \
+            --notes "Wirewatch pitch deck, built from docs/slides/main.typ at this tag."
