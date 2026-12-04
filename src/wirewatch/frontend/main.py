@@ -11,9 +11,15 @@ import uvicorn
 
 from wirewatch.analysis.conversations import ConversationTracker
 from wirewatch.analysis.detection.arp_spoof import ArpSpoofDetector
+from wirewatch.analysis.detection.beaconing import BeaconingDetector
 from wirewatch.analysis.detection.canary import CanaryDetector
 from wirewatch.analysis.detection.dns_failures import DnsFailureDetector
+from wirewatch.analysis.detection.host_sweep import HostSweepDetector
+from wirewatch.analysis.detection.large_transfer import LargeTransferDetector
+from wirewatch.analysis.detection.new_device import NewDeviceDetector
 from wirewatch.analysis.detection.port_scan import PortScanDetector
+from wirewatch.analysis.detection.stealth_scan import StealthScanDetector
+from wirewatch.analysis.detection.syn_flood import SynFloodDetector
 from wirewatch.analysis.health.metric import HealthMetric
 from wirewatch.analysis.names import DnsNames
 from wirewatch.backend.devices import default_device, list_devices
@@ -27,6 +33,12 @@ DETECTORS: list[Callable[[WireRecord], list[Alert]]] = [
 	DnsFailureDetector().process,
 	CanaryDetector().process,
 	PortScanDetector().process,
+	StealthScanDetector().process,
+	HostSweepDetector().process,
+	SynFloodDetector().process,
+	LargeTransferDetector().process,
+	BeaconingDetector().process,
+	NewDeviceDetector().process,
 ]
 
 # Starting guess: the sensor writes a stats record every second, so the capture thread sees the stop within about one
