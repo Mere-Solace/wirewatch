@@ -9,6 +9,9 @@ import { setDetail, currentDetail } from "./details.js";
 import { $, bytes, cell, clockTime, count, dateTime } from "./format.js";
 
 const RATE_WINDOW_S = 15;  // starting guess: longer than the 10 s flow age limit, so one flow ending isn't the whole rate
+// the map shows only conversations whose total grew this recently; longer than the 10 s flow age limit, so a busy
+// connection never drops off between two flows. The server's conversations.ACTIVE_SECONDS uses the same value.
+const ACTIVE_S = 15;
 const HISTORY_S = 300;  // how much rate history the detail pane draws
 const HEAT_STEPS = 7;  // heat-1 .. heat-7 in style.css; heat-0 is a quiet tile
 const QUIET_BYTES_PER_S = 1;  // below this a tile counts as quiet
@@ -19,6 +22,7 @@ const TINY_TILE = { width: 40, height: 20 };  // below this a tile shows nothing
 // conversation key -> { conversation, samples: [{t, bytes}], firstSeen, lastGrew, peak }
 const tracked = new Map();
 let listed = [];  // keys in the latest poll, largest first
+let active = [];  // the keys in listed whose total grew within ACTIVE_S, largest first
 let selectedKey = null;
 let pointerOnMap = false;
 let heldPolls = 0;
@@ -130,9 +134,15 @@ function treemap(weights, width, height) {
 export function drawConversations(conversations) {
 	const now = Date.now() / 1000;
 	record(conversations.slice().sort((a, b) => b.bytes - a.bytes), now);
-	$("conversation-count").textContent = listed.length > 0 ? String(listed.length) : "";
-	$("no-conversations").hidden = listed.length > 0;
-	$("map").hidden = listed.length === 0;
+	// a quiet conversation keeps its totals here and on the server, so it comes back with them when it grows again
+	active = listed.filter((key) => now - tracked.get(key).lastGrew <= ACTIVE_S);
+	const quiet = listed.length - active.length;
+	$("conversation-count").textContent = listed.length > 0 ? `${active.length} active${quiet > 0 ? `, ${quiet} quiet` : ""}` : "";
+	$("no-conversations").textContent = listed.length === 0
+		? "No conversations yet. They appear within about 10 seconds of traffic."
+		: `Nothing active in the last ${ACTIVE_S} seconds. The ${quiet} quiet conversations are in the table view.`;
+	$("no-conversations").hidden = active.length > 0;
+	$("map").hidden = active.length === 0;
 	drawTable(now);
 	if (currentDetail() === "conversation") drawDetail(now);
 	if (pointerOnMap) {
@@ -149,7 +159,7 @@ export function drawConversations(conversations) {
 function drawMap(now) {
 	const map = $("map");
 	const { width, height } = map.getBoundingClientRect();
-	const entries = listed.map((key) => tracked.get(key));
+	const entries = active.map((key) => tracked.get(key));
 	const rates = entries.map((entry) => rateAt(entry, now));
 	const maxRate = Math.max(0, ...rates);
 	$("legend-max").textContent = maxRate >= QUIET_BYTES_PER_S ? `up to ${bytes(maxRate)}/s` : "all quiet";
@@ -161,7 +171,7 @@ function drawMap(now) {
 		const { conversation } = entry;
 		const rect = rects[i];
 		const rate = rates[i];
-		const key = listed[i];
+		const key = active[i];
 		const tile = document.createElement("button");
 		tile.type = "button";
 		tile.className = `tile heat-${heatStep(rate, maxRate)}`;
@@ -317,7 +327,7 @@ $("map").addEventListener("pointermove", (event) => {
 });
 // the map's size follows the window, so lay the tiles out again when it changes
 new ResizeObserver(() => {
-	if (!pointerOnMap && listed.length > 0) drawMap(Date.now() / 1000);
+	if (!pointerOnMap && active.length > 0) drawMap(Date.now() / 1000);
 }).observe($("map"));
 document.addEventListener("detail-change", (event) => {
 	if (event.detail === "conversation") return;

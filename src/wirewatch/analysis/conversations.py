@@ -9,10 +9,14 @@ types only move the clock.
 Time comes from the records: ts_end for a flow, because a flow record arrives when the flow ends, and ts for the rest.
 The clock is the newest record time seen. A record more than CLOCK_STEP_SECONDS older than that means the clock stepped
 back, or an earlier record was far ahead, so the clock restarts from that record.
-process returns the top conversations by bytes when a flow has changed the totals and at least EMIT_INTERVAL_SECONDS
+process returns the top conversations when a flow has changed the totals and at least EMIT_INTERVAL_SECONDS
 of record time have passed since the last return; otherwise it returns an empty list. A change that is held back is
 returned by the next record of any type that moves the clock far enough, or by flush() when the stream ends. Returned
 records are copies, so later records never change them.
+
+The top conversations are the TOP_CONVERSATIONS largest by bytes, except that conversations a flow added to within
+ACTIVE_SECONDS of the clock come before quiet ones, so the map, which shows only active conversations, gets every
+active one however large the quiet ones have grown. The result is sorted by bytes, largest first.
 
 Once MAX_CONVERSATIONS are held, a new conversation drops the one updated longest ago. A conversation dropped this way
 starts again at zero if its remote comes back.
@@ -27,6 +31,9 @@ from wirewatch.records import Conversation, Flow, Proto, WireRecord
 # runs faster than the wall clock, can return more often than once per wall-clock second.
 EMIT_INTERVAL_SECONDS = 1.0
 TOP_CONVERSATIONS = 60  # starting guess: what the conversation map can show while each tile stays big enough to hover
+# longer than the sensor's 10 s flow age limit, so a busy connection, which adds a flow at least that often, never
+# counts as quiet between two of them; ACTIVE_S in static/js/conversations.js uses the same value
+ACTIVE_SECONDS = 15.0
 MAX_CONVERSATIONS = 1_000  # starting guess: bounds the totals; the one updated longest ago is dropped first
 MAX_FLOW_IDS = 20  # starting guess: enough flows for the page to list a conversation's recent packets
 MAX_PORTS = 20  # starting guess: more remote ports than this to one name is a scan or a CDN, not a service list
@@ -94,6 +101,7 @@ class ConversationTracker:
 	def __init__(self) -> None:
 		self._names: DnsNames = DnsNames()
 		self._totals: dict[_Key, Conversation] = {}  # insertion order is update order
+		self._updated: dict[_Key, float] = {}  # ts_end of the latest flow added to each conversation in _totals
 		self._changed: bool = False  # a flow changed the totals since the last return
 		self._now: float | None = None  # latest record time seen; moves back only on a clock step (CLOCK_STEP_SECONDS)
 		self._last_emit: float | None = None
@@ -123,9 +131,12 @@ class ConversationTracker:
 		conversation = self._totals.pop(key, None)
 		if conversation is None:
 			if len(self._totals) >= MAX_CONVERSATIONS:
-				del self._totals[next(iter(self._totals))]
+				oldest = next(iter(self._totals))
+				del self._totals[oldest]
+				del self._updated[oldest]
 			conversation = _empty_conversation(device, name, flow["proto"])
 		self._totals[key] = conversation
+		self._updated[key] = flow["ts_end"]
 
 		conversation["bytes"] += flow["orig_bytes"] + flow["resp_bytes"]
 		conversation["packets"] += flow["orig_packets"] + flow["resp_packets"]
@@ -155,5 +166,11 @@ class ConversationTracker:
 	def _publish(self) -> list[Conversation]:
 		self._changed = False
 		self._last_emit = self._now
-		top = sorted(self._totals.values(), key=lambda c: c["bytes"], reverse=True)[:TOP_CONVERSATIONS]
+		now = self._now if self._now is not None else 0.0
+
+		def rank(key: _Key) -> tuple[bool, int]:
+			return now - self._updated[key] <= ACTIVE_SECONDS, self._totals[key]["bytes"]
+
+		chosen = sorted(self._totals, key=rank, reverse=True)[:TOP_CONVERSATIONS]
+		top = sorted((self._totals[key] for key in chosen), key=lambda c: c["bytes"], reverse=True)
 		return [conversation.copy() for conversation in top]
