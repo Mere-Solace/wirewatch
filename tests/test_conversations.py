@@ -127,6 +127,19 @@ def test_each_proto_is_its_own_conversation() -> None:
 
 
 @pytest.mark.usefixtures("no_throttle")
+def test_active_conversations_come_before_larger_quiet_ones(monkeypatch: pytest.MonkeyPatch) -> None:
+	monkeypatch.setattr(conversations, "TOP_CONVERSATIONS", 2)
+	quiet_end = make_flow()["ts_end"]
+	active_end = quiet_end + conversations.ACTIVE_SECONDS + 1
+	flows: list[WireRecord] = [
+		make_flow(dst_ip="203.0.113.1", orig_bytes=9_000, resp_bytes=0),
+		make_flow(dst_ip="203.0.113.2", orig_bytes=8_000, resp_bytes=0),
+		make_flow(dst_ip="203.0.113.3", orig_bytes=10, resp_bytes=0, ts=active_end - 1, ts_end=active_end),
+	]
+	assert names(final(flows)) == ["203.0.113.1", "203.0.113.3"]
+
+
+@pytest.mark.usefixtures("no_throttle")
 def test_sorted_by_bytes_and_capped(monkeypatch: pytest.MonkeyPatch) -> None:
 	monkeypatch.setattr(conversations, "TOP_CONVERSATIONS", 2)
 	flows: list[WireRecord] = [
