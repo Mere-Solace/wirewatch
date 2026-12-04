@@ -15,6 +15,7 @@ from wirewatch.analysis.detection.canary import CanaryDetector
 from wirewatch.analysis.detection.dns_failures import DnsFailureDetector
 from wirewatch.analysis.detection.port_scan import PortScanDetector
 from wirewatch.analysis.health.metric import HealthMetric
+from wirewatch.analysis.names import DnsNames
 from wirewatch.backend.devices import default_device, list_devices
 from wirewatch.backend.sensor import read_records
 from wirewatch.frontend import server
@@ -100,13 +101,14 @@ def main() -> None:
 
 
 def run_capture(records: Generator[WireRecord], stop: threading.Event, dashboard: uvicorn.Server, replay: bool) -> None:
-	"""Pass every record to the dashboard, detectors, health metric and conversation tracker until stop is set or the
+	"""Pass every record to the dashboard, detectors, health metric, DNS names and conversation tracker until stop is set or the
 	sensor ends. Runs on its own thread.
 
 	Closing records stops the sensor. A sensor error is printed and stops the dashboard too, so the app exits.
 	"""
 	conversations = ConversationTracker()
 	health = HealthMetric()
+	names = DnsNames()
 	try:
 		with contextlib.closing(records):
 			for record in records:
@@ -115,6 +117,7 @@ def run_capture(records: Generator[WireRecord], stop: threading.Event, dashboard
 				for detect in DETECTORS:
 					for alert in detect(record):
 						server.add_alert(alert)
+				server.add_names(names.process(record))
 				# one per stats record, about once per second of record time
 				for latest in health.process(record):
 					server.set_health(latest)

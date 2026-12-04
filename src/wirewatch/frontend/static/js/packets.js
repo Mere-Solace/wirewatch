@@ -1,4 +1,4 @@
-// Live packet list, newest on top. drawPackets takes packets, packets_added, sample_every and packet_total from
+// Live packet list, newest on top. drawPackets takes packets, packets_added, sample_every, packet_total and names from
 // /api/state on every poll.
 //
 // The server keeps the newest RECENT packets, oldest first. Each poll builds rows only for the packets newer than
@@ -13,6 +13,7 @@ const SCROLL_SLACK_PX = 4;  // scrolled less than this from the top still counts
 const PROTO_CLASSES = { tcp: "proto-tcp", udp: "proto-udp", icmp: "proto-icmp", icmpv6: "proto-icmp" };
 
 let latest = [];  // packets from the latest poll, oldest first
+let names = {};  // address -> DNS name, from the latest poll
 let packetsAdded = 0;  // the server's packets_added from the latest poll
 let drawnThrough = 0;  // packets_added when the newest row was drawn
 let newestKey = null;  // key of the newest packet drawn; null while the list is empty
@@ -46,6 +47,15 @@ function protoCell(proto) {
 	return td;
 }
 
+// the DNS name when one is known, like Wireshark's name resolution; the address stays in the hover title
+function addrCell(address) {
+	const name = names[address];
+	if (name === undefined) return cell(address, "mono addr");
+	const td = cell(name, "mono addr named", address);
+	td.dataset.address = address;
+	return td;
+}
+
 /** One table row for a packet: time, source, destination, protocol, ports, TCP flags and length. */
 export function packetRow(packet) {
 	const row = document.createElement("tr");
@@ -56,8 +66,8 @@ export function packetRow(packet) {
 	}
 	row.append(
 		cell(timeWithMs(packet.ts), "mono", dateTime(packet.ts)),
-		cell(packet.src_ip, "mono addr"),
-		cell(packet.dst_ip, "mono addr"),
+		addrCell(packet.src_ip),
+		addrCell(packet.dst_ip),
 		protoCell(packet.proto),
 		cell(packet.src_port === null ? "-" : String(packet.src_port), "mono num"),
 		cell(packet.dst_port === null ? "-" : String(packet.dst_port), "mono num"),
@@ -69,10 +79,12 @@ export function packetRow(packet) {
 
 /**
  * Draw the list from the server's packets, oldest first, and packets_added, its count of every packet it was given.
- * The sampling note comes from the app's --sample N, and the empty message uses the sensor's packet total.
+ * The sampling note comes from the app's --sample N, and the empty message uses the sensor's packet total. names maps
+ * an address to its DNS name; a row keeps the names known when it was drawn.
  */
-export function drawPackets(packets, added, sampleEvery, packetTotal) {
+export function drawPackets(packets, added, sampleEvery, packetTotal, packetNames) {
 	latest = packets;
+	names = packetNames ?? {};
 	packetsAdded = added;
 	drawSampling(sampleEvery);
 	if (latest.length === 0) {

@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from wirewatch.analysis.names import canonical
 from wirewatch.records import Alert, Conversation, Health, Packet, Stats
 
 STATIC = Path(__file__).parent / "static"
@@ -18,6 +19,7 @@ HOST = "127.0.0.1"  # loopback only, so captured traffic is never reachable from
 DEFAULT_PORT = 8000
 RECENT = 500  # packets and alerts kept for the page; older ones drop off
 STATS_KEPT = 300  # stats records kept for the charts: five minutes at the default one-second interval
+NAMES_KEPT = 10_000  # starting guess, as analysis.names.MAX_NAMES: address-to-name entries; the oldest is dropped first
 
 _lock = threading.Lock()
 _packets: deque[Packet] = deque(maxlen=RECENT)
@@ -28,6 +30,7 @@ _packet_total = 0  # sum of stats packets: every packet the sensor saw, includin
 _sample_every = 1  # the app's --sample N
 _health: Health | None = None
 _conversations: list[Conversation] = []
+_names: dict[str, str] = {}  # canonical address -> DNS name; insertion order is age
 
 
 class State(TypedDict):
@@ -45,6 +48,9 @@ class State(TypedDict):
 	# the N of --sample N: packets holds 1 in N IP packets, 1 meaning all of them. Not derivable from stats, whose
 	# packets count non-IP frames too, while sampling skips only IP packets.
 	sample_every: int
+	# DNS name for each address in packets that a DNS answer named, keyed by the address as the packets spell it. Only
+	# those addresses, so the reply stays small however many names have been learned.
+	names: dict[str, str]
 
 
 def set_sample_every(sample_every: int) -> None:
@@ -78,6 +84,18 @@ def set_health(health: Health) -> None:
 		_health = health
 
 
+def add_names(names: list[tuple[str, str]]) -> None:
+	"""Remember (canonical address, name) pairs from analysis.names.DnsNames; a later pair renames its address."""
+	if not names:
+		return
+	with _lock:
+		for address, name in names:
+			_ = _names.pop(address, None)
+			_names[address] = name
+		while len(_names) > NAMES_KEPT:
+			del _names[next(iter(_names))]
+
+
 def set_conversations(conversations: list[Conversation]) -> None:
 	global _conversations
 	with _lock:
@@ -96,8 +114,9 @@ def page() -> FileResponse:
 @app.get("/api/state")
 def state() -> State:
 	"""The current dashboard state: latest health, recent alerts, packets and stats, the conversation list, the count
-	of packets added, the packet total, and the packet sampling rate."""
+	of packets added, the packet total, the packet sampling rate, and the DNS names of the packets' addresses."""
 	with _lock:
+		addresses = {packet[end] for packet in _packets for end in ("src_ip", "dst_ip")}
 		return {
 			"health": _health,
 			"alerts": list(_alerts),
@@ -107,6 +126,7 @@ def state() -> State:
 			"stats": list(_stats),
 			"packet_total": _packet_total,
 			"sample_every": _sample_every,
+			"names": {address: name for address in addresses if (name := _names.get(canonical(address))) is not None},
 		}
 
 

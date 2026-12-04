@@ -4,6 +4,7 @@ import pytest
 from builders import make_arp, make_dns, make_flow, make_packet, make_stats  # pyright: ignore[reportImplicitRelativeImport] -- pytest puts tests/ on sys.path; tests/ is not a package
 
 from wirewatch.analysis import conversations
+from wirewatch.analysis import names as names_module
 from wirewatch.analysis.conversations import MAX_FLOW_IDS, MAX_PORTS, ConversationTracker
 from wirewatch.records import Conversation, WireRecord
 
@@ -126,6 +127,19 @@ def test_each_proto_is_its_own_conversation() -> None:
 
 
 @pytest.mark.usefixtures("no_throttle")
+def test_active_conversations_come_before_larger_quiet_ones(monkeypatch: pytest.MonkeyPatch) -> None:
+	monkeypatch.setattr(conversations, "TOP_CONVERSATIONS", 2)
+	quiet_end = make_flow()["ts_end"]
+	active_end = quiet_end + conversations.ACTIVE_SECONDS + 1
+	flows: list[WireRecord] = [
+		make_flow(dst_ip="203.0.113.1", orig_bytes=9_000, resp_bytes=0),
+		make_flow(dst_ip="203.0.113.2", orig_bytes=8_000, resp_bytes=0),
+		make_flow(dst_ip="203.0.113.3", orig_bytes=10, resp_bytes=0, ts=active_end - 1, ts_end=active_end),
+	]
+	assert names(final(flows)) == ["203.0.113.1", "203.0.113.3"]
+
+
+@pytest.mark.usefixtures("no_throttle")
 def test_sorted_by_bytes_and_capped(monkeypatch: pytest.MonkeyPatch) -> None:
 	monkeypatch.setattr(conversations, "TOP_CONVERSATIONS", 2)
 	flows: list[WireRecord] = [
@@ -138,7 +152,7 @@ def test_sorted_by_bytes_and_capped(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.usefixtures("no_throttle")
 def test_oldest_name_is_dropped_when_names_are_full(monkeypatch: pytest.MonkeyPatch) -> None:
-	monkeypatch.setattr(conversations, "MAX_NAMES", 1)
+	monkeypatch.setattr(names_module, "MAX_NAMES", 1)
 	records: list[WireRecord] = [
 		make_dns(qname="a.example", answers=["203.0.113.1"]),
 		make_dns(qname="b.example", answers=["203.0.113.2"]),
@@ -150,7 +164,7 @@ def test_oldest_name_is_dropped_when_names_are_full(monkeypatch: pytest.MonkeyPa
 
 @pytest.mark.usefixtures("no_throttle")
 def test_refreshed_name_counts_as_newest(monkeypatch: pytest.MonkeyPatch) -> None:
-	monkeypatch.setattr(conversations, "MAX_NAMES", 2)
+	monkeypatch.setattr(names_module, "MAX_NAMES", 2)
 	records: list[WireRecord] = [
 		make_dns(qname="a.example", answers=["203.0.113.1"]),
 		make_dns(qname="b.example", answers=["203.0.113.2"]),
