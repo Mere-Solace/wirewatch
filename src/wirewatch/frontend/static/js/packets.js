@@ -7,7 +7,9 @@
 
 import { $, bytes, cell, count, dateTime } from "./format.js";
 import { flagsText, portText, protoText } from "./explain.js";
+import { RULES, ruleIndex } from "./packet_colors.js";
 import { parseFilter } from "./packet_filter.js";
+import { drawStrip, setUpStrip } from "./packet_strip.js";
 import { hideTip, showTip, tipFigures, tipText, tipTitle } from "./tip.js";
 
 const MAX_ROWS = 500;  // server.RECENT: older rows would have no packet behind them on the server
@@ -67,6 +69,9 @@ export function packetRow(packet) {
 	const row = document.createElement("tr");
 	const reset = packet.proto === "tcp" && (packet.tcp_flags ?? "").includes("R");
 	if (reset) row.className = "reset";
+	const rule = ruleIndex(packet);
+	row.classList.add(RULES[rule].cls);
+	row.dataset.rule = String(rule);
 	row.append(
 		cell(timeWithMs(packet.ts), "mono"),
 		addrCell(packet.src_ip),
@@ -91,6 +96,7 @@ function applyFilter() {
 	filter = parseFilter($("packet-filter").value);
 	for (const row of $("packet-list-rows").rows) row.hidden = !passes(row);
 	drawFilterCount();
+	drawStrip();
 }
 
 function drawFilterCount() {
@@ -117,6 +123,7 @@ export function drawPackets(packets, added, sampleEvery, packetTotal, packetName
 		// nothing on the server, e.g. a restarted app: start the list again
 		$("packet-list-rows").replaceChildren();
 		drawFilterCount();
+		drawStrip();
 		newestKey = null;
 		drawnThrough = 0;
 		$("packet-list-scroll").hidden = true;
@@ -191,6 +198,7 @@ function drawNew() {
 	newestKey = packetKey(packets.at(-1));
 	drawnThrough = packetsAdded;
 	drawFilterCount();
+	drawStrip();
 }
 
 function release() {
@@ -250,6 +258,19 @@ $("packet-list-rows").addEventListener("pointermove", (event) => {
 $("packet-list-rows").addEventListener("pointerleave", hideTip);
 
 $("packet-filter").addEventListener("input", applyFilter);
+setUpStrip($("packet-strip"), $("packet-list-scroll"), packetTip, hideTip);
+
+// the color legend, from the rules, so it can never disagree with the rows
+$("packet-legend").replaceChildren(...RULES.map((rule) => {
+	const item = document.createElement("span");
+	item.className = "legend-item";
+	item.title = rule.detail;
+	const swatch = document.createElement("i");
+	swatch.style.background = `var(${rule.color})`;
+	swatch.setAttribute("aria-hidden", "true");
+	item.append(swatch, rule.label);
+	return item;
+}));
 $("packet-list-scroll").addEventListener("pointerenter", () => {
 	pointerOnList = true;
 });

@@ -179,11 +179,16 @@
 				<span id="packet-list-held" class="held" hidden></span>
 				<span id="packet-list-sampled" class="now mono" hidden></span>
 			</header>
-			<div id="packet-list-scroll" class="table-scroll" hidden>
-				<table class="packet-table">
-					<thead><tr><th>Time</th><th>Source</th><th>Destination</th><th>Proto</th><th class="num">Src port</th><th class="num">Dst port</th><th>Flags</th><th class="num">Length</th></tr></thead>
-					<tbody id="packet-list-rows"></tbody>
-				</table>
+			<div id="packet-legend" class="packet-legend" aria-label="Row colors"></div>
+			<div class="packet-view">
+				<div id="packet-list-scroll" class="table-scroll" hidden>
+					<table class="packet-table">
+						<thead><tr><th>Time</th><th>Source</th><th>Destination</th><th>Proto</th><th class="num">Src port</th><th class="num">Dst port</th><th>Flags</th><th class="num">Length</th></tr></thead>
+						<tbody id="packet-list-rows"></tbody>
+					</table>
+				</div>
+				<canvas id="packet-strip" class="packet-strip" hidden
+					aria-label="Overview of the packet list, colored like the rows. Click to scroll there."></canvas>
 			</div>
 			<p id="no-matches" class="empty" hidden>No packets in the list match the filter. New ones that match will appear here.</p>
 			<p id="no-packets" class="empty">No packets yet. They appear as soon as the sensor sees traffic.</p>

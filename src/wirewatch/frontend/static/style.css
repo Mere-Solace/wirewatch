@@ -22,6 +22,9 @@
 	--proto-udp: #f47230;
 	--proto-icmp: #00b894;
 	--proto-other: #8a9099;
+	/* packet colors beyond the protocols: connection openings (where a scan shows up) and DNS */
+	--syn: #8a5cd6;
+	--dns: #d1478a;
 	/* heat scale for the conversation map: one hue, light to dark as the rate rises (dataviz reference blue ramp,
 	   steps 100-700). heat-0 is a quiet tile. Each step names the ink that stays readable on it. */
 	--heat-0: #e3e6eb; --heat-ink-0: #1b1f24;
@@ -55,6 +58,8 @@
 	--proto-udp: #e76624;
 	--proto-icmp: #00a888;
 	--proto-other: #6b737d;
+	--syn: #a37ff0;
+	--dns: #e8679f;
 	/* dark: the same ramp reversed, so a quiet tile recedes into the dark surface and a busy one stands out */
 	--heat-0: #23272d; --heat-ink-0: #c9ced5;
 	--heat-1: #0d366b; --heat-ink-1: #e2e5e9;
@@ -84,6 +89,8 @@
 		--proto-udp: #e76624;
 		--proto-icmp: #00a888;
 		--proto-other: #6b737d;
+		--syn: #a37ff0;
+		--dns: #e8679f;
 		/* dark: the same ramp reversed, so a quiet tile recedes into the dark surface and a busy one stands out */
 		--heat-0: #23272d; --heat-ink-0: #c9ced5;
 		--heat-1: #0d366b; --heat-ink-1: #e2e5e9;
@@ -247,6 +254,21 @@ tbody tr:last-child td { border-bottom: 0; }
 }
 .filter:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .filter::placeholder { color: var(--muted); }
+/* row tints: each rule's color, faint enough that the text keeps its contrast; the strip uses the full color */
+#packet-list-rows tr.pk-reset td { background: color-mix(in srgb, var(--bad) 16%, transparent); }
+#packet-list-rows tr.pk-syn td { background: color-mix(in srgb, var(--syn) 16%, transparent); }
+#packet-list-rows tr.pk-fin td { background: color-mix(in srgb, var(--muted) 14%, transparent); }
+#packet-list-rows tr.pk-dns td { background: color-mix(in srgb, var(--dns) 12%, transparent); }
+#packet-list-rows tr.pk-tcp td { background: color-mix(in srgb, var(--proto-tcp) 8%, transparent); }
+#packet-list-rows tr.pk-udp td { background: color-mix(in srgb, var(--proto-udp) 10%, transparent); }
+#packet-list-rows tr.pk-icmp td { background: color-mix(in srgb, var(--proto-icmp) 12%, transparent); }
+#packet-list-rows tr:hover td { background: var(--accent-soft); }
+.packet-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 12px; color: var(--muted); font-size: 12px; }
+.legend-item { display: inline-flex; align-items: center; gap: 5px; cursor: help; }
+.legend-item i { width: 10px; height: 10px; }
+.packet-view { display: flex; align-items: flex-start; }
+.packet-view .table-scroll { flex: 1 1 auto; min-width: 0; }
+.packet-strip { flex: 0 0 16px; width: 16px; border-left: 1px solid var(--line); cursor: pointer; }
 .swatch { display: inline-block; width: 9px; height: 9px; margin-right: 6px; vertical-align: baseline; }
 .proto-tcp { background: var(--proto-tcp); }
 .proto-udp { background: var(--proto-udp); }
