@@ -1,5 +1,6 @@
 // Health bar, under the live charts. It stays on its empty state until the health module produces records.
 
+import { METRIC_TEXT, SEGMENT_TEXT, segmentFigures } from "./explain.js";
 import { $, count, dateTime } from "./format.js";
 
 // Starting guess for coloring the score; the health module owns what the score means
@@ -35,12 +36,16 @@ export function drawHealth(health) {
 		status.textContent = STATUS_LABELS[segment.status] ?? segment.status;
 		const figures = document.createElement("span");
 		figures.className = "segment-figures mono";
-		figures.textContent = [
-			segment.rtt_ms === null ? null : `${segment.rtt_ms.toFixed(1)} ms`,
-			segment.loss_pct === null ? null : `${segment.loss_pct.toFixed(1)} % loss`,
-		].filter((figure) => figure !== null).join(" · ");
+		figures.textContent = segmentFigures(segment);
 		item.append(name, status, figures);
+		item.title = SEGMENT_TEXT[segment.name] ?? "";
 		return item;
 	}));
 	$("health-segments").hidden = health.segments.length === 0;
+}
+
+// the metric labels explain themselves on hover; set once, since the labels never change
+for (const [id, text] of [["health-rtt", METRIC_TEXT.rtt], ["health-retransmissions", METRIC_TEXT.retransmissions],
+	["health-dns-failures", METRIC_TEXT.dnsFailures]]) {
+	$(id).parentElement.title = text;
 }

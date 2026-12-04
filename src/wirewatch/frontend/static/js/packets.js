@@ -6,7 +6,11 @@
 // rows per poll rather than a rebuild of the whole list.
 
 import { $, cell, count, dateTime } from "./format.js";
+import { flagsText } from "./explain.js";
+import { RULES, ruleIndex } from "./packet_colors.js";
 import { parseFilter } from "./packet_filter.js";
+import { drawStrip, setUpStrip } from "./packet_strip.js";
+import { hideTip, showTip, tipText, tipTitle } from "./tip.js";
 
 const MAX_ROWS = 500;  // server.RECENT: older rows would have no packet behind them on the server
 const SCROLL_SLACK_PX = 4;  // scrolled less than this from the top still counts as at the top
@@ -63,10 +67,10 @@ function addrCell(address) {
 export function packetRow(packet) {
 	const row = document.createElement("tr");
 	const reset = packet.proto === "tcp" && (packet.tcp_flags ?? "").includes("R");
-	if (reset) {
-		row.className = "reset";
-		row.title = "TCP reset: the connection was refused or cut off";
-	}
+	if (reset) row.className = "reset";
+	const rule = ruleIndex(packet);
+	row.classList.add(RULES[rule].cls);
+	row.dataset.rule = String(rule);
 	row.append(
 		cell(timeWithMs(packet.ts), "mono", dateTime(packet.ts)),
 		addrCell(packet.src_ip),
@@ -74,7 +78,7 @@ export function packetRow(packet) {
 		protoCell(packet.proto),
 		cell(packet.src_port === null ? "-" : String(packet.src_port), "mono num"),
 		cell(packet.dst_port === null ? "-" : String(packet.dst_port), "mono num"),
-		cell(packet.tcp_flags ?? "", reset ? "mono flags-reset" : "mono"),
+		cell(packet.tcp_flags ?? "", reset ? "mono flags flags-reset" : "mono flags"),
 		cell(count(packet.frame_len), "mono num"),
 	);
 	shownFor.set(row, { packet, names: { src: names[packet.src_ip], dst: names[packet.dst_ip] } });
@@ -91,6 +95,7 @@ function applyFilter() {
 	filter = parseFilter($("packet-filter").value);
 	for (const row of $("packet-list-rows").rows) row.hidden = !passes(row);
 	drawFilterCount();
+	drawStrip();
 }
 
 function drawFilterCount() {
@@ -115,6 +120,7 @@ export function drawPackets(packets, added, sampleEvery, packetTotal, packetName
 		// nothing on the server, e.g. a restarted app: start the list again
 		$("packet-list-rows").replaceChildren();
 		drawFilterCount();
+		drawStrip();
 		newestKey = null;
 		drawnThrough = 0;
 		$("packet-list-scroll").hidden = true;
@@ -189,6 +195,7 @@ function drawNew() {
 	newestKey = packetKey(packets.at(-1));
 	drawnThrough = packetsAdded;
 	drawFilterCount();
+	drawStrip();
 }
 
 function release() {
@@ -199,7 +206,34 @@ function release() {
 	}
 }
 
+// ---- hover: the Flags cell explains its flags in plain words ----
+
+$("packet-list-rows").addEventListener("pointermove", (event) => {
+	const cell = event.target.closest("td.flags");
+	const packet = cell === null ? undefined : shownFor.get(cell.parentElement)?.packet;
+	const text = packet === undefined ? null : flagsText(packet.tcp_flags);
+	if (text === null) {
+		hideTip();
+		return;
+	}
+	showTip(event, [tipTitle(packet.tcp_flags), tipText(text)]);
+});
+$("packet-list-rows").addEventListener("pointerleave", hideTip);
+
 $("packet-filter").addEventListener("input", applyFilter);
+setUpStrip($("packet-strip"), $("packet-list-scroll"));
+
+// the color legend, from the rules, so it can never disagree with the rows
+$("packet-legend").replaceChildren(...RULES.map((rule) => {
+	const item = document.createElement("span");
+	item.className = "legend-item";
+	item.title = rule.detail;
+	const swatch = document.createElement("i");
+	swatch.style.background = `var(${rule.color})`;
+	swatch.setAttribute("aria-hidden", "true");
+	item.append(swatch, rule.label);
+	return item;
+}));
 $("packet-list-scroll").addEventListener("pointerenter", () => {
 	pointerOnList = true;
 });
