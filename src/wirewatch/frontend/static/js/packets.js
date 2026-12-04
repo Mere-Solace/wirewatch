@@ -6,6 +6,7 @@
 // rows per poll rather than a rebuild of the whole list.
 
 import { $, cell, count, dateTime } from "./format.js";
+import { parseFilter } from "./packet_filter.js";
 
 const MAX_ROWS = 500;  // server.RECENT: older rows would have no packet behind them on the server
 const SCROLL_SLACK_PX = 4;  // scrolled less than this from the top still counts as at the top
@@ -14,6 +15,8 @@ const PROTO_CLASSES = { tcp: "proto-tcp", udp: "proto-udp", icmp: "proto-icmp", 
 
 let latest = [];  // packets from the latest poll, oldest first
 let names = {};  // address -> DNS name, from the latest poll
+let filter = null;  // parseFilter's test for the filter box, null when it is empty
+const shownFor = new WeakMap();  // row -> { packet, names: { src, dst } }, what the filter tests
 let packetsAdded = 0;  // the server's packets_added from the latest poll
 let drawnThrough = 0;  // packets_added when the newest row was drawn
 let newestKey = null;  // key of the newest packet drawn; null while the list is empty
@@ -74,7 +77,28 @@ export function packetRow(packet) {
 		cell(packet.tcp_flags ?? "", reset ? "mono flags-reset" : "mono"),
 		cell(count(packet.frame_len), "mono num"),
 	);
+	shownFor.set(row, { packet, names: { src: names[packet.src_ip], dst: names[packet.dst_ip] } });
+	row.hidden = !passes(row);
 	return row;
+}
+
+function passes(row) {
+	const shown = shownFor.get(row);
+	return filter === null || shown === undefined || filter(shown.packet, shown.names);
+}
+
+function applyFilter() {
+	filter = parseFilter($("packet-filter").value);
+	for (const row of $("packet-list-rows").rows) row.hidden = !passes(row);
+	drawFilterCount();
+}
+
+function drawFilterCount() {
+	const rows = $("packet-list-rows").rows;
+	const matched = filter === null ? rows.length : Array.from(rows).filter((row) => !row.hidden).length;
+	$("packet-filter-count").textContent = `${count(matched)} of ${count(rows.length)} match`;
+	$("packet-filter-count").hidden = filter === null;
+	$("no-matches").hidden = filter === null || matched > 0 || rows.length === 0;
 }
 
 /**
@@ -90,6 +114,7 @@ export function drawPackets(packets, added, sampleEvery, packetTotal, packetName
 	if (latest.length === 0) {
 		// nothing on the server, e.g. a restarted app: start the list again
 		$("packet-list-rows").replaceChildren();
+		drawFilterCount();
 		newestKey = null;
 		drawnThrough = 0;
 		$("packet-list-scroll").hidden = true;
@@ -163,6 +188,7 @@ function drawNew() {
 	while (body.rows.length > MAX_ROWS) body.lastElementChild.remove();
 	newestKey = packetKey(packets.at(-1));
 	drawnThrough = packetsAdded;
+	drawFilterCount();
 }
 
 function release() {
@@ -173,6 +199,7 @@ function release() {
 	}
 }
 
+$("packet-filter").addEventListener("input", applyFilter);
 $("packet-list-scroll").addEventListener("pointerenter", () => {
 	pointerOnList = true;
 });
