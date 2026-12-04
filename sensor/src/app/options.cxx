@@ -16,10 +16,12 @@ namespace wirewatch {
 
 		constexpr std::string_view USAGE =
 			"usage: sensor --interface NAME [--stats-interval SECONDS] [--sample N]\n"
-			"       sensor --read PATH [--stats-interval SECONDS] [--sample N]\n"
+			"       sensor --read PATH [--realtime] [--stats-interval SECONDS] [--sample N]\n"
 			"\n"
 			"  --interface NAME          capture on NAME until stdin closes or Ctrl+C\n"
 			"  --read PATH               emit every packet in a pcap or pcapng file, then exit\n"
+			"  --realtime                with --read, replay at the pace the file was captured;\n"
+			"                            also stops when stdin closes\n"
 			"  --stats-interval SECONDS  write a stats record every SECONDS, 0.1 to 3600 (default 1)\n"
 			"  --sample N                write a packet record for 1 in N packets, 1 to 1000000 (default 1);\n"
 			"                            flows, dns, arp and stats still see every packet\n"
@@ -68,6 +70,7 @@ namespace wirewatch {
 			std::optional<std::filesystem::path> readPath;
 			std::optional<double> statsInterval;
 			std::optional<std::uint32_t> sampleEvery;
+			bool realtime{};
 		};
 
 		// Stores one flag's value in parsed, or says why it can't.
@@ -121,6 +124,13 @@ namespace wirewatch {
 			if (flag == "-h" || flag == "--help") {
 				return HelpRequested{};
 			}
+			if (flag == "--realtime") {
+				if (parsed.realtime) {
+					return UsageError{"--realtime given more than once"};
+				}
+				parsed.realtime = true;
+				continue;
+			}
 			if (!isValueFlag(flag)) {
 				return UsageError{"unknown argument '" + std::string{flag} + "'"};
 			}
@@ -139,9 +149,12 @@ namespace wirewatch {
 		const double interval = parsed.statsInterval.value_or(DEFAULT_STATS_INTERVAL_SECONDS);
 		const std::uint32_t sampleEvery = parsed.sampleEvery.value_or(DEFAULT_SAMPLE_EVERY);
 		if (parsed.interfaceName) {
+			if (parsed.realtime) {
+				return UsageError{"--realtime only applies to --read: a live capture is already in real time. Drop --realtime, or replay a file with --read"};
+			}
 			return SensorOptions{LiveSource{*parsed.interfaceName}, interval, sampleEvery};
 		}
-		return SensorOptions{ReplaySource{*parsed.readPath}, interval, sampleEvery};
+		return SensorOptions{ReplaySource{*parsed.readPath}, interval, sampleEvery, parsed.realtime};
 	}
 
 } // namespace wirewatch

@@ -21,6 +21,7 @@ namespace wirewatch {
 		std::variant<LiveSource, ReplaySource> source;
 		double statsIntervalSeconds{}; // within [MIN_STATS_INTERVAL_SECONDS, MAX_STATS_INTERVAL_SECONDS]
 		std::uint32_t sampleEvery{}; // within [1, MAX_SAMPLE_EVERY]
+		bool realtime{}; // only with ReplaySource: replay at the pace the file was captured
 	};
 
 	inline constexpr double DEFAULT_STATS_INTERVAL_SECONDS = 1.0;

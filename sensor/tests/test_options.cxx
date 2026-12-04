@@ -61,6 +61,18 @@ TEST_CASE("--stats-interval keeps its range check") {
 	CHECK(isUsageError(parse({"--read", "a.pcap", "--stats-interval", "nan"})));
 }
 
+TEST_CASE("--realtime is off by default and takes no value") {
+	CHECK_FALSE(options(parse({"--read", "a.pcap"})).realtime);
+	CHECK(options(parse({"--read", "a.pcap", "--realtime"})).realtime);
+	CHECK(options(parse({"--realtime", "--read", "a.pcap", "--sample", "2"})).realtime);
+}
+
+TEST_CASE("--realtime needs --read and is given once") {
+	CHECK(isUsageError(parse({"--interface", "lo", "--realtime"})));
+	CHECK(isUsageError(parse({"--read", "a.pcap", "--realtime", "--realtime"})));
+	CHECK(isUsageError(parse({"--realtime"})));
+}
+
 TEST_CASE("help and unknown flags") {
 	CHECK(std::holds_alternative<wirewatch::HelpRequested>(parse({"--help"})));
 	CHECK(isUsageError(parse({"--interface", "lo", "--bogus", "x"})));

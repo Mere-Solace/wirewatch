@@ -51,6 +51,11 @@ def main() -> None:
 	_ = source.add_argument("-i", "--interface", help="interface to capture on (default: the one with an address and a gateway)")
 	_ = source.add_argument("--read", type=Path, metavar="PCAP", help="replay a pcap or pcapng file instead of capturing live")
 	_ = parser.add_argument(
+		"--realtime",
+		action="store_true",
+		help="with --read, replay at the pace the file was captured instead of as fast as possible",
+	)
+	_ = parser.add_argument(
 		"--sample",
 		type=int,
 		default=1,
@@ -61,12 +66,15 @@ def main() -> None:
 	args = parser.parse_args()
 	pcap: Path | None = args.read
 	sample_every: int = args.sample
+	realtime: bool = args.realtime
+	if realtime and pcap is None:
+		parser.error("--realtime only applies to --read: a live capture is already in real time")
 
 	if pcap is not None:
 		if not pcap.is_file():
 			sys.exit(f"No pcap file at {pcap}. Check the path passed to --read.")
-		records = read_records(pcap=pcap, sample_every=sample_every)
-		source_label = f"Replaying {pcap}"
+		records = read_records(pcap=pcap, sample_every=sample_every, realtime=realtime)
+		source_label = f"Replaying {pcap}{' in real time' if realtime else ''}"
 	else:
 		interface = pick_interface(args.interface)
 		records = read_records(interface=interface, sample_every=sample_every)

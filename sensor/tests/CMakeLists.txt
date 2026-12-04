@@ -18,6 +18,7 @@ target_sources(sensor_tests
 		test_packet_decode.cxx
 		test_record_emitter.cxx
 		test_record_writer.cxx
+		test_replay_clock.cxx
 		test_stats.cxx
 		test_timestamp.cxx
 		# options has no dependencies, so the parser is tested without building the sensor executable

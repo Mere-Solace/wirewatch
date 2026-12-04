@@ -35,19 +35,25 @@ def _stop_sensor(proc: subprocess.Popen[str]) -> None:
 		proc.stdout.close()
 
 
-def read_records(interface: str | None = None, pcap: Path | None = None, sample_every: int = 1) -> Generator[WireRecord]:
+def read_records(
+	interface: str | None = None, pcap: Path | None = None, sample_every: int = 1, realtime: bool = False
+) -> Generator[WireRecord]:
 	"""Yield the sensor's records from a live interface or a pcap file; pass exactly one.
 
 	sample_every N asks the sensor for 1 in N packet records, counting the rest in stats.sampled_out; flow, dns, arp
 	and stats records still cover every packet. The sensor accepts 1 to 1000000 and exits with an error otherwise.
 
+	realtime replays pcap at the pace it was captured instead of as fast as it can be read; pcap only.
+
 	Lines that are not valid records are logged and skipped (see parse.parse_line). Live capture runs until the
 	generator is closed, and closing it stops the sensor. Raises RuntimeError if the sensor exits with an error.
 	"""
+	if realtime and pcap is None:
+		raise ValueError("read_records got realtime without pcap. A live capture is already in real time; pass realtime only with a pcap to replay.")
 	if interface is not None and pcap is None:
 		source = ["--interface", interface]
 	elif pcap is not None and interface is None:
-		source = ["--read", str(pcap)]
+		source = ["--read", str(pcap), *(["--realtime"] if realtime else [])]
 	else:
 		raise ValueError("read_records needs exactly one of interface or pcap. Pass an interface name to capture live, or a pcap path to replay a file.")
 
