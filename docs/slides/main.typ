@@ -404,10 +404,6 @@
     ],
   )
 ]
-#v(0.2cm)
-#block(width: 100%, inset: 14pt, radius: 6pt, fill: sky-dim.darken(25%), stroke: 1pt + sky)[
-  *Our ask:* let one KSU networking class run Wirewatch for a week and tell us which explanations don't make sense.
-]
 
 
 // =====================================================================
