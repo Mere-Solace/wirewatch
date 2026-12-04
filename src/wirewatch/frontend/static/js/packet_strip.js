@@ -1,6 +1,5 @@
 // Overview strip beside the packet list, like Wireshark's packet map scrollbar: one line per shown row, top to
-// bottom in list order, colored by its rule, with a box for the part of the list in view. Clicking scrolls there,
-// and hovering a line hands its row to onHover.
+// bottom in list order, colored by its rule, with a box for the part of the list in view. Clicking scrolls there.
 
 import { RULES } from "./packet_colors.js";
 
@@ -9,8 +8,6 @@ const VIEW_BOX_PX = 1.5;  // outline width of the in-view box
 let scroll = null;
 let strip = null;
 let shownRows = [];  // the rows drawn, in list order
-let onHoverRow = () => {};
-let onLeave = () => {};
 
 function token(name) {
 	return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -24,20 +21,13 @@ function rowAt(event) {
 }
 
 /** Attach the strip to its canvas and the list's scroll container; call once. */
-export function setUpStrip(canvas, scrollContainer, hover, leave) {
+export function setUpStrip(canvas, scrollContainer) {
 	strip = canvas;
 	scroll = scrollContainer;
-	onHoverRow = hover;
-	onLeave = leave;
 	strip.addEventListener("click", (event) => {
 		const row = rowAt(event);
 		if (row !== null) row.scrollIntoView({ block: "center" });
 	});
-	strip.addEventListener("pointermove", (event) => {
-		const row = rowAt(event);
-		if (row !== null) onHoverRow(event, row);
-	});
-	strip.addEventListener("pointerleave", () => onLeave());
 	scroll.addEventListener("scroll", () => drawStrip(), { passive: true });
 	new ResizeObserver(() => drawStrip()).observe(scroll);
 	// the colors are theme tokens, so redraw when the theme changes

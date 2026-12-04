@@ -77,7 +77,7 @@ async function refresh() {
 		drawAlerts(state.alerts);
 		drawHealth(state.health);
 		drawConversations(state.conversations);
-		drawPackets(state.packets, state.packets_added, state.sample_every, state.packet_total, state.names, state.conversations);
+		drawPackets(state.packets, state.packets_added, state.sample_every, state.packet_total, state.names);
 	} catch (error) {
 		console.error(
 			"Could not draw the latest /api/state, probably because a record has an unexpected shape. "
