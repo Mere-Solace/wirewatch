@@ -284,8 +284,8 @@
     - Flow tracking, DNS matching, ARP and stats in the sensor
     - 4 detectors and a health score
     - A live dashboard
-    - 116 Python tests and 117 C++ test cases
-    - About 9,200 lines of code, 33 merged PRs
+    - 143 Python tests and 126 C++ test cases
+    - About 9,600 lines of code, 39 merged PRs
   ],
 )
 
@@ -332,17 +332,17 @@
   #data-table(
     (auto, auto, auto, auto, 1fr),
     ([Member], [Team], [Commits], [PRs merged], [Contributed]),
-    [Brendan Moore], [Capture & Metrics], [78], [25], [Sensor, record format, dashboard, health score],
-    [Connor Jusino], [Capture & Metrics], [2], [-], [First version of the health score],
-    [Kai Glaza], [Threat Detection], [20], [5], [4 detectors, first dashboard server, project management],
-    [Evan McIntyre], [Threat Detection], [7], [1], [Test traffic generator],
-    [Maitri Patel], [Threat Detection], [1], [-], [First port scan rule],
-    [Joshua Young], [Data & Dashboard], [8], [2], [Conversation tracker, live packet list],
+    [Brendan Moore], [Capture & Metrics], [84], [29], [Sensor, record format, dashboard, health score],
+    [Connor Jusino], [Capture & Metrics], [3], [1], [First version of the health score],
+    [Kai Glaza], [Threat Detection], [15], [5], [4 detectors, first dashboard server, project management],
+    [Evan McIntyre], [Threat Detection], [3], [1], [Test traffic generator],
+    [Maitri Patel], [Threat Detection], [8], [-], [First port scan rule],
+    [Joshua Young], [Data & Dashboard], [9], [3], [Conversation tracker, live packet list],
     [Juan D. Ferreira], [Data & Dashboard], [-], [-], [Design deck, app mockups, MVP requirements],
   )
 ]
 #v(0.2cm)
-#note[Commits and merged PRs from GitHub as of December 3. Research, testing, design and slides count too. We used AI coding assistants for parts of the code, docs and slides.]
+#note[Commits on all GitHub branches (merges and the honors branch left out) and merged PRs, as of December 4. Research, testing, design and slides count too. We used AI coding assistants for parts of the code, docs and slides.]
 
 
 // =====================================================================
