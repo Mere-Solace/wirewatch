@@ -4,6 +4,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -12,6 +13,7 @@
 
 #include <live_capture.hxx>
 #include <pcap_replay.hxx>
+#include <pcap_saver.hxx>
 #include <record_emitter.hxx>
 #include <record_writer.hxx>
 #include <source.hxx>
@@ -101,22 +103,39 @@ int main(int argc, char *argv[]) {
 	const bool ticks = live != nullptr || options.realtime;
 	wirewatch::RecordEmitter emitter{writer, options.statsIntervalSeconds,
 		ticks ? wirewatch::StatsClock::Ticks : wirewatch::StatsClock::PacketTime, options.sampleEvery};
-	const wirewatch::PacketHandler onPacket = [&emitter](pcpp::RawPacket &raw) { emitter.onPacket(raw); };
+	std::optional<wirewatch::PcapSaver> saver;
+	if (options.writePath) {
+		auto created = wirewatch::PcapSaver::create(*options.writePath);
+		if (const auto *error = std::get_if<wirewatch::CaptureError>(&created)) {
+			return exitCode(*error);
+		}
+		saver.emplace(std::move(std::get<wirewatch::PcapSaver>(created)));
+	}
+	const wirewatch::PacketHandler onPacket = [&emitter, &saver](pcpp::RawPacket &raw) {
+		if (saver) {
+			saver->write(raw);
+		}
+		emitter.onPacket(raw);
+	};
 	const wirewatch::TickHandler onTick
 		= [&emitter](const double nowTs, const wirewatch::DropCounters &drops) { emitter.onTick(nowTs, drops); };
 
 	std::optional<wirewatch::CaptureError> error;
 	if (live != nullptr) {
 		wirewatch::stopOnStdinClose();
-		error = wirewatch::captureLive(live->interfaceName, onPacket, onTick, stop);
+		error = wirewatch::captureLive(live->interfaceName, options.filter, onPacket, onTick, stop);
 	} else if (options.realtime) {
 		wirewatch::stopOnStdinClose();
 		error = wirewatch::replayPcapRealtime(
-			std::get<wirewatch::ReplaySource>(options.source).path, onPacket, onTick, stop);
+			std::get<wirewatch::ReplaySource>(options.source).path, options.filter, onPacket, onTick, stop);
 	} else {
-		error = wirewatch::replayPcap(std::get<wirewatch::ReplaySource>(options.source).path, onPacket, stop);
+		error = wirewatch::replayPcap(
+			std::get<wirewatch::ReplaySource>(options.source).path, options.filter, onPacket, stop);
 	}
 	emitter.finish();
 	writer.stop();
+	if (saver) {
+		std::cerr << "sensor: " << saver->summary() << '\n';
+	}
 	return exitCode(error);
 }

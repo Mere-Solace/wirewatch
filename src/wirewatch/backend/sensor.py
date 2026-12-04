@@ -36,7 +36,12 @@ def _stop_sensor(proc: subprocess.Popen[str]) -> None:
 
 
 def read_records(
-	interface: str | None = None, pcap: Path | None = None, sample_every: int = 1, realtime: bool = False
+	interface: str | None = None,
+	pcap: Path | None = None,
+	sample_every: int = 1,
+	realtime: bool = False,
+	capture_filter: str | None = None,
+	write: Path | None = None,
 ) -> Generator[WireRecord]:
 	"""Yield the sensor's records from a live interface or a pcap file; pass exactly one.
 
@@ -44,6 +49,10 @@ def read_records(
 	and stats records still cover every packet. The sensor accepts 1 to 1000000 and exits with an error otherwise.
 
 	realtime replays pcap at the pace it was captured instead of as fast as it can be read; pcap only.
+
+	capture_filter is a BPF expression, such as "tcp port 443"; the sensor sees only the packets that match it, so every
+	record covers only those. write saves every packet that passes the filter to a classic pcap file whose name ends
+	in .pcap. The sensor exits with an error for a filter that is not valid BPF or a write path it cannot create.
 
 	Lines that are not valid records are logged and skipped (see parse.parse_line). Live capture runs until the
 	generator is closed, and closing it stops the sensor. Raises RuntimeError if the sensor exits with an error.
@@ -57,7 +66,14 @@ def read_records(
 	else:
 		raise ValueError("read_records needs exactly one of interface or pcap. Pass an interface name to capture live, or a pcap path to replay a file.")
 
-	command = [str(_sensor_path()), *source, "--sample", str(sample_every)]
+	command = [
+		str(_sensor_path()),
+		*source,
+		"--sample",
+		str(sample_every),
+		*(["--filter", capture_filter] if capture_filter else []),
+		*(["--write", str(write)] if write is not None else []),
+	]
 	proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 	try:
 		assert proc.stdout is not None
@@ -72,5 +88,6 @@ def read_records(
 		raise RuntimeError(
 			f"The sensor exited with code {proc.returncode}; its own message is above. "
 			+ "Check that it has capture permission (start the app with uv run scripts/dev.py), "
-			+ "that the interface exists, or that the --read file is a pcap."
+			+ "that the interface exists, that the --read file is a pcap, that a --filter is valid BPF, "
+			+ "or that the --write folder exists."
 		)

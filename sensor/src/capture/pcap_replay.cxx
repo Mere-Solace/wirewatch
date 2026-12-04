@@ -31,7 +31,7 @@ namespace wirewatch {
 
 		using Reader = std::unique_ptr<pcpp::IFileReaderDevice>;
 
-		std::variant<Reader, CaptureError> openReader(const std::filesystem::path &path) {
+		std::variant<Reader, CaptureError> openReader(const std::filesystem::path &path, const std::string &filter) {
 			std::error_code ec;
 			if (!std::filesystem::is_regular_file(path, ec)) {
 				return CaptureError{"No pcap file at '" + path.string()
@@ -41,6 +41,10 @@ namespace wirewatch {
 			if (!reader || !reader->open()) {
 				return CaptureError{"Cannot read '" + path.string()
 					+ "': it is not a pcap or pcapng file, or it can't be opened. Check that the file is a capture and is readable."};
+			}
+			if (!filter.empty() && !reader->setFilter(filter)) {
+				return CaptureError{"Capture filter '" + filter
+					+ "' is not valid BPF (libpcap's reason is above). Fix the expression, e.g. 'tcp port 443' or 'host 10.0.0.5', or drop --filter."};
 			}
 			return reader;
 		}
@@ -62,9 +66,9 @@ namespace wirewatch {
 
 	} // namespace
 
-	std::optional<CaptureError> replayPcap(
-		const std::filesystem::path &path, const PacketHandler &onPacket, const std::atomic<bool> &stop) {
-		auto opened = openReader(path);
+	std::optional<CaptureError> replayPcap(const std::filesystem::path &path, const std::string &filter,
+		const PacketHandler &onPacket, const std::atomic<bool> &stop) {
+		auto opened = openReader(path, filter);
 		if (auto *error = std::get_if<CaptureError>(&opened)) {
 			return *error;
 		}
@@ -77,9 +81,9 @@ namespace wirewatch {
 		return std::nullopt;
 	}
 
-	std::optional<CaptureError> replayPcapRealtime(const std::filesystem::path &path, const PacketHandler &onPacket,
-		const TickHandler &onTick, const std::atomic<bool> &stop) {
-		auto opened = openReader(path);
+	std::optional<CaptureError> replayPcapRealtime(const std::filesystem::path &path, const std::string &filter,
+		const PacketHandler &onPacket, const TickHandler &onTick, const std::atomic<bool> &stop) {
+		auto opened = openReader(path, filter);
 		if (auto *error = std::get_if<CaptureError>(&opened)) {
 			return *error;
 		}

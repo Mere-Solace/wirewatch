@@ -93,7 +93,7 @@ namespace {
 		wirewatch::RecordEmitter emitter{writer, STATS_INTERVAL_SECONDS, wirewatch::StatsClock::PacketTime};
 		const std::atomic<bool> stop{false};
 		const std::optional<wirewatch::CaptureError> error
-			= wirewatch::replayPcap(fixture, [&emitter](pcpp::RawPacket &raw) { emitter.onPacket(raw); }, stop);
+			= wirewatch::replayPcap(fixture, "", [&emitter](pcpp::RawPacket &raw) { emitter.onPacket(raw); }, stop);
 		REQUIRE_FALSE(error.has_value());
 		emitter.finish();
 		writer.stop();
@@ -379,7 +379,7 @@ TEST_CASE("sampling picks the same packets on every replay") {
 		wirewatch::RecordEmitter emitter{writer, STATS_INTERVAL_SECONDS, wirewatch::StatsClock::PacketTime, 2};
 		const std::filesystem::path fixture = std::filesystem::path{WIREWATCH_TESTDATA_DIR} / "pcap/dns_failures.pcap";
 		const std::atomic<bool> stop{false};
-		REQUIRE_FALSE(wirewatch::replayPcap(fixture, [&emitter](pcpp::RawPacket &raw) { emitter.onPacket(raw); }, stop));
+		REQUIRE_FALSE(wirewatch::replayPcap(fixture, "", [&emitter](pcpp::RawPacket &raw) { emitter.onPacket(raw); }, stop));
 		emitter.finish();
 		writer.stop();
 		return ofType(lines(out.str()), "packet");
