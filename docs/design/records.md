@@ -17,7 +17,7 @@ A record is a JSON object with a fixed set of fields. There are two kinds:
 | app | `alert` | one detection in plain language: severity, rule, device, what / why / next, evidence |
 | app | `health` | 0-100 score, the sentence explaining it, and per-segment status (`this_pc`, `wifi`, `router`, `internet`, `dns`) |
 | app | `wifi` | one reading of the Wi-Fi link: signal, tx rate, channel, band |
-| app | `conversation` | traffic between one local device and one remote name |
+| app | `conversation` | traffic between one local device and one remote name, with a plain-language category and the reason for it |
 
 Per-flow metrics (handshake RTT, retransmissions) are computed in the sensor and travel in `flow`. Health metrics are computed in Python.
 

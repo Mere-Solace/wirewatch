@@ -17,6 +17,19 @@ FlowEndReason = Literal["fin", "rst", "idle", "active", "shutdown"]
 ArpOp = Literal["request", "reply"]
 SegmentName = Literal["this_pc", "wifi", "router", "internet", "dns"]
 SegmentStatus = Literal["ok", "degraded", "bad"]
+ConversationCategory = Literal[
+	"web",
+	"streaming",
+	"dns",
+	"time_sync",
+	"discovery",
+	"remote_access",
+	"file_transfer",
+	"email",
+	"voice_video",
+	"failed",
+	"unknown",
+]
 
 
 # ---- wire records: sensor -> Python ----
@@ -173,6 +186,10 @@ class Conversation(TypedDict):
 	proto: Proto
 	bytes: int  # both directions
 	packets: int
+	category: ConversationCategory
+	reason: str  # one sentence naming the evidence for category
+	flow_ids: list[str]  # newest flows, newest last, capped
+	ports: list[int]  # remote ports seen, ascending, capped; empty for protocols without ports
 
 
 class Wifi(TypedDict):

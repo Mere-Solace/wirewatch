@@ -5,7 +5,7 @@
   "description": "Traffic between one local device and one remote name, summed over the flows between them.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["type", "v", "device", "maker", "name", "proto", "bytes", "packets"],
+  "required": ["type", "v", "device", "maker", "name", "proto", "bytes", "packets", "category", "reason", "flow_ids", "ports"],
   "properties": {
     "type": { "const": "conversation" },
     "v": { "const": 1 },
@@ -14,6 +14,13 @@
     "name": { "type": "string", "description": "Remote name from DNS or TLS SNI, else the remote IP." },
     "proto": { "enum": ["tcp", "udp", "icmp", "icmpv6", "other"] },
     "bytes": { "type": "integer", "minimum": 0, "description": "Both directions." },
-    "packets": { "type": "integer", "minimum": 0, "description": "Both directions." }
+    "packets": { "type": "integer", "minimum": 0, "description": "Both directions." },
+    "category": {
+      "enum": ["web", "streaming", "dns", "time_sync", "discovery", "remote_access", "file_transfer", "email", "voice_video", "failed", "unknown"],
+      "description": "What the conversation is, in plain language on the page."
+    },
+    "reason": { "type": "string", "description": "One sentence naming the evidence for category." },
+    "flow_ids": { "type": "array", "items": { "type": "string" }, "description": "The newest flows in this conversation, newest last; capped." },
+    "ports": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 65535 }, "description": "Remote ports seen, ascending; capped. Empty for protocols without ports." }
   }
 }

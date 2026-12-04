@@ -4,7 +4,7 @@ import pytest
 from builders import make_arp, make_dns, make_flow, make_packet, make_stats  # pyright: ignore[reportImplicitRelativeImport] -- pytest puts tests/ on sys.path; tests/ is not a package
 
 from wirewatch.analysis import conversations
-from wirewatch.analysis.conversations import ConversationTracker
+from wirewatch.analysis.conversations import MAX_FLOW_IDS, MAX_PORTS, ConversationTracker
 from wirewatch.records import Conversation, WireRecord
 
 
@@ -43,6 +43,10 @@ def test_dns_answer_names_the_remote_end() -> None:
 			"proto": "tcp",
 			"bytes": flow["orig_bytes"] + flow["resp_bytes"],
 			"packets": flow["orig_packets"] + flow["resp_packets"],
+			"category": "unknown",
+			"reason": "Not classified yet.",
+			"flow_ids": [flow["flow_id"]],
+			"ports": [443],
 		}
 	]
 
@@ -283,3 +287,45 @@ def test_returned_records_are_copies() -> None:
 	bytes_before = returned["bytes"]
 	_ = tracker.process(make_flow(ts_end=101.0))
 	assert returned["bytes"] == bytes_before
+
+
+# ---- flow ids and ports ----
+
+
+@pytest.mark.usefixtures("no_throttle")
+def test_remote_port_is_the_end_away_from_the_device() -> None:
+	# an inbound connection: the remote end is the originator, so its port is src_port
+	inbound = make_flow(src_ip="142.250.80.46", src_port=40000, dst_ip="192.168.1.20", dst_port=22)
+	[conversation] = final([inbound])
+	assert conversation["device"] == "192.168.1.20"
+	assert conversation["ports"] == [40000]
+
+
+@pytest.mark.usefixtures("no_throttle")
+def test_ports_are_unique_ascending_and_capped() -> None:
+	ports = [443, 80, 443, *range(1000, 1000 + MAX_PORTS)]
+	flows: list[WireRecord] = [make_flow(flow_id=str(i), dst_port=port) for i, port in enumerate(ports)]
+	[conversation] = final(flows)
+	assert conversation["ports"] == sorted([80, 443, *range(1000, 1000 + MAX_PORTS - 2)])
+
+
+@pytest.mark.usefixtures("no_throttle")
+def test_no_ports_without_ports() -> None:
+	[conversation] = final([make_flow(proto="icmp", src_port=None, dst_port=None, handshake_rtt_ms=None)])
+	assert conversation["ports"] == []
+
+
+@pytest.mark.usefixtures("no_throttle")
+def test_flow_ids_keep_the_newest() -> None:
+	flows: list[WireRecord] = [make_flow(flow_id=str(i)) for i in range(MAX_FLOW_IDS + 5)]
+	[conversation] = final(flows)
+	assert conversation["flow_ids"] == [str(i) for i in range(5, MAX_FLOW_IDS + 5)]
+
+
+def test_returned_lists_do_not_change_later() -> None:
+	tracker = ConversationTracker()
+	first = make_flow(flow_id="1")
+	[returned] = tracker.process(first)
+	_ = tracker.process(make_flow(flow_id="2", dst_port=8443, ts=first["ts"] + 5, ts_end=first["ts_end"] + 5))
+	assert returned["flow_ids"] == ["1"]
+	assert returned["ports"] == [443]

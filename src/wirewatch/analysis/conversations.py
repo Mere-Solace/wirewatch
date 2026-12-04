@@ -31,6 +31,8 @@ EMIT_INTERVAL_SECONDS = 1.0
 TOP_CONVERSATIONS = 60  # starting guess: what the conversation map can show while each tile stays big enough to hover
 MAX_NAMES = 10_000  # starting guess: bounds the address-to-name map; the oldest entry is dropped first
 MAX_CONVERSATIONS = 1_000  # starting guess: bounds the totals; the one updated longest ago is dropped first
+MAX_FLOW_IDS = 20  # starting guess: enough flows for the page to list a conversation's recent packets
+MAX_PORTS = 20  # starting guess: more remote ports than this to one name is a scan or a CDN, not a service list
 # starting guess: longer than the flow idle and DNS timeouts, so a record that arrives late is not taken for a step
 CLOCK_STEP_SECONDS = 600.0
 _LIMITED_BROADCAST = ipaddress.IPv4Address("255.255.255.255")
@@ -63,8 +65,8 @@ def _is_unicast(address: str) -> bool:
 	return not (ip.is_unspecified or ip.is_multicast or ip == _LIMITED_BROADCAST)
 
 
-def _device_and_remote(flow: Flow) -> tuple[str, str]:
-	"""The local device and the remote end of a flow, both canonical.
+def _device_and_remote(flow: Flow) -> tuple[str, str, int | None]:
+	"""The local device and the remote end of a flow, both canonical, and the remote port (None without ports).
 
 	The device is the private end when exactly one end is private. Otherwise it is the originator, src_ip: both ends
 	are private on a LAN, and neither is with global IPv6 addresses.
@@ -72,8 +74,8 @@ def _device_and_remote(flow: Flow) -> tuple[str, str]:
 	src = _canonical(flow["src_ip"])
 	dst = _canonical(flow["dst_ip"])
 	if _is_private(dst) and not _is_private(src):
-		return dst, src
-	return src, dst
+		return dst, src, flow["src_port"]
+	return src, dst, flow["dst_port"]
 
 
 def _record_time(record: WireRecord) -> float:
@@ -90,6 +92,10 @@ def _empty_conversation(device: str, name: str, proto: Proto) -> Conversation:
 		"proto": proto,
 		"bytes": 0,
 		"packets": 0,
+		"category": "unknown",
+		"reason": "Not classified yet.",
+		"flow_ids": [],
+		"ports": [],
 	}
 
 
@@ -133,7 +139,7 @@ class ConversationTracker:
 	def _add_flow(self, flow: Flow) -> None:
 		if not (_is_unicast(flow["src_ip"]) and _is_unicast(flow["dst_ip"])):
 			return
-		device, remote = _device_and_remote(flow)
+		device, remote, port = _device_and_remote(flow)
 		name = self._names.get(remote, remote)
 		key: _Key = (device, name, flow["proto"])
 
@@ -147,6 +153,10 @@ class ConversationTracker:
 
 		conversation["bytes"] += flow["orig_bytes"] + flow["resp_bytes"]
 		conversation["packets"] += flow["orig_packets"] + flow["resp_packets"]
+		# new lists, never appended in place, so the shallow copies _publish returned are not changed by later flows
+		conversation["flow_ids"] = [*conversation["flow_ids"], flow["flow_id"]][-MAX_FLOW_IDS:]
+		if port is not None and port not in conversation["ports"] and len(conversation["ports"]) < MAX_PORTS:
+			conversation["ports"] = sorted([*conversation["ports"], port])
 		self._changed = True
 
 	def flush(self) -> list[Conversation]:

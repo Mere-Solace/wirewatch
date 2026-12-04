@@ -36,7 +36,8 @@ def make_health() -> Health:
 
 def make_conversation() -> Conversation:
 	return {"type": "conversation", "v": 1, "device": "192.168.1.20", "maker": "Apple", "name": "www.google.com",
-	        "proto": "tcp", "bytes": 51200, "packets": 64}
+	        "proto": "tcp", "bytes": 51200, "packets": 64, "category": "web",
+	        "reason": "HTTPS to www.google.com, 50 KB.", "flow_ids": ["1"], "ports": [443]}
 
 
 # what index.html loads; the ES modules under static/js are found by globbing
