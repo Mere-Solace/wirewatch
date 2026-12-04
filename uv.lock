@@ -323,6 +323,15 @@ wheels = [
 ]
 
 [[package]]
+name = "scapy"
+version = "2.8.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/80/06/f7e09b3240196326fb343d6bd931cafedd26ae1dfdbd7cd0183cae3029d3/scapy-2.8.0.tar.gz", hash = "sha256:0eacd1f940d115611c1b8a4696f315b4b80caf2951e546893a3d0cd7f6bfd6fd", size = 2578223, upload-time = "2026-10-02T16:25:18.874Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b9/1e/f07107ed79e69a659f1ab65ee7894d71fc1cf15108cf475782d3979a480d/scapy-2.8.0-py3-none-any.whl", hash = "sha256:abf855145ee829a42b2eb28983cd6a0a52b12a31d3f861cb7be36791195ed9aa", size = 2762122, upload-time = "2026-10-02T16:25:17.26Z" },
+]
+
+[[package]]
 name = "starlette"
 version = "1.10.0"
 source = { registry = "https://pypi.org/simple" }
@@ -395,6 +404,9 @@ dev = [
     { name = "pybind11-stubgen" },
     { name = "pytest" },
 ]
+lab = [
+    { name = "scapy" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -411,3 +423,4 @@ dev = [
     { name = "pybind11-stubgen", specifier = ">=3.0.0" },
     { name = "pytest", specifier = ">=9.2.0" },
 ]
+lab = [{ name = "scapy", specifier = ">=2.8.0" }]

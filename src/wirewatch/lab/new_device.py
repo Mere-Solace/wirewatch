@@ -11,7 +11,7 @@ which should match the detector's learning period (default 1200, the detector's 
 So the detector raises exactly two alerts. Addresses are from the documentation ranges: 192.0.2.0/24 and the
 00:00:5e:00:53:xx MACs of RFC 7042.
 
-Needs scapy: uv run --no-sync --with scapy python src/wirewatch/lab/new_device.py --out new_device.pcap
+Needs scapy: uv run --group lab python src/wirewatch/lab/new_device.py --out new_device.pcap
 """
 
 import argparse

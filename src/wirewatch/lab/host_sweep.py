@@ -4,7 +4,7 @@ Reserved test addresses only (192.0.2.0/24 and 198.18.0.0/15). First, normal bro
 network, which should give no alert. Then 192.0.2.66 probes one port on 192.0.2.1 to 192.0.2.40, 0.05 s apart, which
 gives one host_sweep alert.
 
-Needs scapy: uv run --no-sync --with scapy python src/wirewatch/lab/host_sweep.py --kind syn --port 22 --out sweep.pcap
+Needs scapy: uv run --group lab python src/wirewatch/lab/host_sweep.py --kind syn --port 22 --out sweep.pcap
 """
 
 import argparse

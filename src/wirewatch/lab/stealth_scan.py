@@ -3,7 +3,7 @@
 Documentation addresses only (192.0.2.0/24). One TCP handshake between the two devices as normal background traffic,
 then 192.0.2.66 probes ports 20 to 59 on 192.0.2.50, 0.05 s apart. Gives one stealth_scan alert per scan kind.
 
-Needs scapy: uv run --no-sync --with scapy python src/wirewatch/lab/stealth_scan.py --kind all --out stealth_scan.pcap
+Needs scapy: uv run --group lab python src/wirewatch/lab/stealth_scan.py --kind all --out stealth_scan.pcap
 """
 
 import argparse

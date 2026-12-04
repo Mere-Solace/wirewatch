@@ -11,7 +11,7 @@ Three transfers of the same size, at the same rate, one after another:
 The local addresses are documentation addresses, which count as private. The outside address has to be a global one,
 and no documentation address is, so it is the same public address tests/builders.py uses.
 
-Needs scapy: uv run --no-sync --with scapy python src/wirewatch/lab/large_transfer.py --out large_transfer.pcap
+Needs scapy: uv run --group lab python src/wirewatch/lab/large_transfer.py --out large_transfer.pcap
 """
 
 import argparse

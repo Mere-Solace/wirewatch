@@ -8,7 +8,7 @@ The local addresses are documentation addresses, which count as private. The out
 and no documentation address is, so it is the same public address tests/builders.py uses.
 The random gaps come from a fixed seed, so every run writes the same file.
 
-Needs scapy: uv run --no-sync --with scapy python src/wirewatch/lab/beaconing.py --out beaconing.pcap
+Needs scapy: uv run --group lab python src/wirewatch/lab/beaconing.py --out beaconing.pcap
 """
 
 import argparse
