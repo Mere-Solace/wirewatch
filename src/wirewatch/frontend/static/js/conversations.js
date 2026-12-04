@@ -19,6 +19,17 @@ const GAP_PX = 2;  // surface gap between tiles
 const SMALL_TILE = { width: 110, height: 44 };  // below this a tile shows only its name
 const TINY_TILE = { width: 40, height: 20 };  // below this a tile shows nothing; hover and the table still name it
 
+// plain-language names for analysis/classify.py's categories
+const CATEGORY_LABELS = {
+	web: "Web browsing", streaming: "Streaming", dns: "DNS lookups", time_sync: "Time sync", discovery: "Device discovery",
+	remote_access: "Remote access", file_transfer: "File transfer", email: "Email", voice_video: "Calls",
+	failed: "Failed connections", unknown: "Unclassified",
+};
+
+function categoryText(conversation) {
+	return CATEGORY_LABELS[conversation.category] ?? conversation.category;
+}
+
 // conversation key -> { conversation, samples: [{t, bytes}], firstSeen, lastGrew, peak }. lastGrew is null until the
 // page has seen the total grow.
 const tracked = new Map();
@@ -203,7 +214,7 @@ function drawMap(now) {
 		sub.textContent = `${rateText(rate)} · ${bytes(conversation.bytes)}`;
 		const who = document.createElement("span");
 		who.className = "sub";
-		who.textContent = `${conversation.proto} · ${conversation.device}`;
+		who.textContent = `${categoryText(conversation)} · ${conversation.device}`;
 		tile.append(name, sub, who);
 		return tile;
 	}));
@@ -219,6 +230,7 @@ function drawTable(now) {
 			cell(conversation.device, "mono"),
 			cell(conversation.maker || "-"),
 			cell(conversation.name, "mono"),
+			cell(categoryText(conversation), "", conversation.reason),
 			cell(conversation.proto, "mono"),
 			cell(bytes(conversation.bytes), "mono num"),
 			cell(rateText(rateAt(tracked.get(key), now)), "mono num"),
@@ -259,6 +271,8 @@ function drawDetail(now) {
 	$("conv-name").textContent = conversation.name;
 	$("conv-device").textContent = `device ${conversation.device}`;
 	$("conv-proto").textContent = conversation.proto;
+	$("conv-category").textContent = categoryText(conversation);
+	$("conv-reason").textContent = conversation.reason;
 	$("conv-maker").textContent = conversation.maker ? `maker ${conversation.maker}` : "";
 	$("conv-rate").textContent = rateText(rateAt(entry, now));
 	$("conv-peak").textContent = rateText(entry.peak);
@@ -309,9 +323,13 @@ $("map").addEventListener("pointermove", (event) => {
 	const name = document.createElement("div");
 	name.className = "tip-name mono";
 	name.textContent = conversation.name;
+	const why = document.createElement("div");
+	why.className = "tip-why";
+	why.textContent = conversation.reason;
 	const figures = document.createElement("dl");
 	for (const [label, value] of [
 		["Device", conversation.device],
+		["Category", categoryText(conversation)],
 		["Protocol", conversation.proto],
 		["Rate now", rateText(rateAt(entry, Date.now() / 1000))],
 		["Total", bytes(conversation.bytes)],
@@ -324,7 +342,7 @@ $("map").addEventListener("pointermove", (event) => {
 		dd.textContent = value;
 		figures.append(dt, dd);
 	}
-	tip.replaceChildren(name, figures);
+	tip.replaceChildren(name, why, figures);
 	tip.hidden = false;
 	// keep the tip inside the window
 	const { innerWidth, innerHeight } = window;

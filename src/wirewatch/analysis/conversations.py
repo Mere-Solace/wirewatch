@@ -1,10 +1,10 @@
 """Conversations: who each local device talks to, by name rather than IP address.
 
-ConversationTracker.process takes every wire record, in the order they arrive. A dns record names IP addresses
-(see names.DnsNames). A flow record adds its bytes and packets, both directions, to the conversation
-for (local device, remote name, proto). The remote name is the IP address when no DNS answer named it. A flow with a
-broadcast, multicast or unspecified address is skipped, since it is not one device talking to one remote. Other record
-types only move the clock.
+ConversationTracker.process takes every wire record, in the order they arrive. A dns record names IP addresses (see
+names.DnsNames). A flow record adds its bytes and packets, both directions, to the conversation for (local device,
+remote name, proto), and the conversation is classified again from everything its flows added up to (see classify). The
+remote name is the IP address when no DNS answer named it. A flow with a broadcast, multicast or unspecified address is
+skipped, since it is not one device talking to one remote. Other record types only move the clock.
 
 Time comes from the records: ts_end for a flow, because a flow record arrives when the flow ends, and ts for the rest.
 The clock is the newest record time seen. A record more than CLOCK_STEP_SECONDS older than that means the clock stepped
@@ -24,6 +24,7 @@ starts again at zero if its remote comes back.
 
 import ipaddress
 
+from wirewatch.analysis.classify import Evidence, classify
 from wirewatch.analysis.names import DnsNames, canonical
 from wirewatch.records import Conversation, Flow, Proto, WireRecord
 
@@ -102,6 +103,7 @@ class ConversationTracker:
 		self._names: DnsNames = DnsNames()
 		self._totals: dict[_Key, Conversation] = {}  # insertion order is update order
 		self._updated: dict[_Key, float] = {}  # ts_end of the latest flow added to each conversation in _totals
+		self._evidence: dict[_Key, Evidence] = {}  # what each conversation in _totals adds up to, for classify
 		self._changed: bool = False  # a flow changed the totals since the last return
 		self._now: float | None = None  # latest record time seen; moves back only on a clock step (CLOCK_STEP_SECONDS)
 		self._last_emit: float | None = None
@@ -134,9 +136,12 @@ class ConversationTracker:
 				oldest = next(iter(self._totals))
 				del self._totals[oldest]
 				del self._updated[oldest]
+				del self._evidence[oldest]
 			conversation = _empty_conversation(device, name, flow["proto"])
+			self._evidence[key] = Evidence()
 		self._totals[key] = conversation
 		self._updated[key] = flow["ts_end"]
+		self._evidence[key].add(flow, device_is_originator=device == canonical(flow["src_ip"]))
 
 		conversation["bytes"] += flow["orig_bytes"] + flow["resp_bytes"]
 		conversation["packets"] += flow["orig_packets"] + flow["resp_packets"]
@@ -144,6 +149,7 @@ class ConversationTracker:
 		conversation["flow_ids"] = [*conversation["flow_ids"], flow["flow_id"]][-MAX_FLOW_IDS:]
 		if port is not None and port not in conversation["ports"] and len(conversation["ports"]) < MAX_PORTS:
 			conversation["ports"] = sorted([*conversation["ports"], port])
+		conversation["category"], conversation["reason"] = classify(conversation, self._evidence[key])
 		self._changed = True
 
 	def flush(self) -> list[Conversation]:

@@ -7,7 +7,7 @@ a TCP connection to the address in the answer. So make_dns() names the remote en
 from collections.abc import Mapping
 from typing import cast
 
-from wirewatch.records import Arp, Dns, Flow, Packet, Stats
+from wirewatch.records import Arp, Conversation, Dns, Flow, Packet, Stats
 
 
 def _apply[R: Mapping[str, object]](defaults: R, overrides: dict[str, object], record_name: str) -> R:
@@ -109,3 +109,22 @@ def make_arp(**overrides: object) -> Arp:
 		"target_ip": "192.168.1.1",
 	}
 	return _apply(defaults, overrides, "Arp")
+
+
+def make_conversation(**overrides: object) -> Conversation:
+	"""The conversation make_flow() starts: the local PC talking HTTPS to www.google.com."""
+	defaults: Conversation = {
+		"type": "conversation",
+		"v": 1,
+		"device": "192.168.1.20",
+		"maker": "",
+		"name": "www.google.com",
+		"proto": "tcp",
+		"bytes": 49200,
+		"packets": 50,
+		"category": "unknown",
+		"reason": "Not classified yet.",
+		"flow_ids": ["1"],
+		"ports": [443],
+	}
+	return _apply(defaults, overrides, "Conversation")

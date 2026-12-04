@@ -91,7 +91,7 @@
 				<summary>Table view</summary>
 				<div class="table-scroll">
 					<table>
-						<thead><tr><th>Device</th><th>Maker</th><th>Remote</th><th>Proto</th><th class="num">Bytes</th><th class="num">Rate now</th><th class="num">Packets</th></tr></thead>
+						<thead><tr><th>Device</th><th>Maker</th><th>Remote</th><th>Category</th><th>Proto</th><th class="num">Bytes</th><th class="num">Rate now</th><th class="num">Packets</th></tr></thead>
 						<tbody id="conversation-rows"></tbody>
 					</table>
 				</div>
@@ -109,6 +109,7 @@
 						<span id="conv-proto" class="mono"></span>
 						<span id="conv-maker"></span>
 					</p>
+					<p class="category-line"><strong id="conv-category"></strong> <span id="conv-reason"></span></p>
 					<dl class="figures">
 						<div><dt>Rate now</dt><dd id="conv-rate" class="mono"></dd></div>
 						<div><dt>Peak rate</dt><dd id="conv-peak" class="mono"></dd></div>
