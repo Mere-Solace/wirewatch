@@ -1,10 +1,11 @@
 """Conversations: who each local device talks to, by name rather than IP address.
 
 ConversationTracker.process takes every wire record, in the order they arrive. A dns record names IP addresses (see
-names.DnsNames). A flow record adds its bytes and packets, both directions, to the conversation for (local device,
-remote name, proto), and the conversation is classified again from everything its flows added up to (see classify). The
-remote name is the IP address when no DNS answer named it. A flow with a broadcast, multicast or unspecified address is
-skipped, since it is not one device talking to one remote. Other record types only move the clock.
+names.DnsNames), and an arp record ties a device's address to its MAC, which names its maker (see makers). A flow record
+adds its bytes and packets, both directions, to the conversation for (local device, remote name, proto), and the
+conversation is classified again from everything its flows added up to (see classify). The remote name is the IP address
+when no DNS answer named it. A flow with a broadcast, multicast or unspecified address is skipped, since it is not one
+device talking to one remote. Other record types only move the clock.
 
 Time comes from the records: ts_end for a flow, because a flow record arrives when the flow ends, and ts for the rest.
 The clock is the newest record time seen. A record more than CLOCK_STEP_SECONDS older than that means the clock stepped
@@ -25,6 +26,7 @@ starts again at zero if its remote comes back.
 import ipaddress
 
 from wirewatch.analysis.classify import Evidence, classify
+from wirewatch.analysis.makers import DeviceMakers
 from wirewatch.analysis.names import DnsNames, canonical
 from wirewatch.records import Conversation, Flow, Proto, WireRecord
 
@@ -84,7 +86,7 @@ def _empty_conversation(device: str, name: str, proto: Proto) -> Conversation:
 		"type": "conversation",
 		"v": 1,
 		"device": device,
-		"maker": "",  # no MAC address lookup yet
+		"maker": "",  # filled from ARP by _add_flow (makers.DeviceMakers)
 		"name": name,
 		"proto": proto,
 		"bytes": 0,
@@ -101,6 +103,7 @@ class ConversationTracker:
 
 	def __init__(self) -> None:
 		self._names: DnsNames = DnsNames()
+		self._makers: DeviceMakers = DeviceMakers()
 		self._totals: dict[_Key, Conversation] = {}  # insertion order is update order
 		self._updated: dict[_Key, float] = {}  # ts_end of the latest flow added to each conversation in _totals
 		self._evidence: dict[_Key, Evidence] = {}  # what each conversation in _totals adds up to, for classify
@@ -111,6 +114,7 @@ class ConversationTracker:
 	def process(self, record: WireRecord) -> list[Conversation]:
 		"""The top conversations by bytes, largest first, or an empty list when it is not time to return them."""
 		_ = self._names.process(record)
+		self._makers.process(record)
 		if record["type"] == "flow":
 			self._add_flow(record)
 
@@ -143,6 +147,8 @@ class ConversationTracker:
 		self._updated[key] = flow["ts_end"]
 		self._evidence[key].add(flow, device_is_originator=device == canonical(flow["src_ip"]))
 
+		# refreshed on every flow, so an ARP seen after the first flow still names the maker
+		conversation["maker"] = self._makers.maker_of(device)
 		conversation["bytes"] += flow["orig_bytes"] + flow["resp_bytes"]
 		conversation["packets"] += flow["orig_packets"] + flow["resp_packets"]
 		# new lists, never appended in place, so the shallow copies _publish returned are not changed by later flows
