@@ -4,6 +4,7 @@ import pytest
 from builders import make_arp, make_dns, make_flow, make_packet, make_stats  # pyright: ignore[reportImplicitRelativeImport] -- pytest puts tests/ on sys.path; tests/ is not a package
 
 from wirewatch.analysis import conversations
+from wirewatch.analysis import names as names_module
 from wirewatch.analysis.conversations import MAX_FLOW_IDS, MAX_PORTS, ConversationTracker
 from wirewatch.records import Conversation, WireRecord
 
@@ -138,7 +139,7 @@ def test_sorted_by_bytes_and_capped(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.usefixtures("no_throttle")
 def test_oldest_name_is_dropped_when_names_are_full(monkeypatch: pytest.MonkeyPatch) -> None:
-	monkeypatch.setattr(conversations, "MAX_NAMES", 1)
+	monkeypatch.setattr(names_module, "MAX_NAMES", 1)
 	records: list[WireRecord] = [
 		make_dns(qname="a.example", answers=["203.0.113.1"]),
 		make_dns(qname="b.example", answers=["203.0.113.2"]),
@@ -150,7 +151,7 @@ def test_oldest_name_is_dropped_when_names_are_full(monkeypatch: pytest.MonkeyPa
 
 @pytest.mark.usefixtures("no_throttle")
 def test_refreshed_name_counts_as_newest(monkeypatch: pytest.MonkeyPatch) -> None:
-	monkeypatch.setattr(conversations, "MAX_NAMES", 2)
+	monkeypatch.setattr(names_module, "MAX_NAMES", 2)
 	records: list[WireRecord] = [
 		make_dns(qname="a.example", answers=["203.0.113.1"]),
 		make_dns(qname="b.example", answers=["203.0.113.2"]),

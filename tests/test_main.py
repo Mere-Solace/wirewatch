@@ -4,7 +4,7 @@ from collections.abc import Generator, Iterator
 from types import ModuleType
 
 import pytest
-from builders import make_dns, make_flow, make_stats  # pyright: ignore[reportImplicitRelativeImport] -- pytest puts tests/ on sys.path; tests/ is not a package
+from builders import make_dns, make_flow, make_packet, make_stats  # pyright: ignore[reportImplicitRelativeImport] -- pytest puts tests/ on sys.path; tests/ is not a package
 from fastapi.testclient import TestClient
 
 import wirewatch.frontend.server as server_module
@@ -58,3 +58,9 @@ def test_health_from_the_records_reaches_the_dashboard(client: TestClient) -> No
 	assert health["cause"].startswith("Nothing looks wrong")
 	assert health["handshake_rtt_ms"] == make_flow()["handshake_rtt_ms"]
 	assert [segment["name"] for segment in health["segments"]] == ["this_pc", "internet", "dns"]
+
+
+def test_dns_names_reach_the_packet_list(client: TestClient) -> None:
+	records: list[WireRecord] = [make_dns(qname="a.example", answers=["203.0.113.1"]), make_packet(dst_ip="203.0.113.1")]
+	main.run_capture(stream(records), threading.Event(), server_module.make_server(), replay=True)
+	assert client.get("/api/state").json()["names"] == {"203.0.113.1": "a.example"}

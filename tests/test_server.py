@@ -74,6 +74,7 @@ def test_state_is_empty_before_any_records(server: tuple[ModuleType, TestClient]
 		"stats": [],
 		"packet_total": 0,
 		"sample_every": 1,
+		"names": {},
 	}
 
 
@@ -194,3 +195,33 @@ def test_explicit_port_that_is_taken_raises() -> None:
 		taken.listen()
 		with pytest.raises(OSError):
 			_ = server_module.bind(taken.getsockname()[1])
+
+
+def test_names_cover_only_the_addresses_in_packets(server: tuple[ModuleType, TestClient]) -> None:
+	module, client = server
+	module.add_packet(make_packet(src_ip="192.168.1.20", dst_ip="2001:db8::1"))
+	module.add_names([("2001:db8::1", "v6.example"), ("203.0.113.9", "elsewhere.example")])
+	assert get_state(client)["names"] == {"2001:db8::1": "v6.example"}
+
+
+def test_names_match_an_address_spelled_differently(server: tuple[ModuleType, TestClient]) -> None:
+	module, client = server
+	module.add_packet(make_packet(src_ip="192.168.1.20", dst_ip="2001:0db8:0:0::1"))
+	module.add_names([("2001:db8::1", "v6.example")])
+	assert get_state(client)["names"] == {"2001:0db8:0:0::1": "v6.example"}
+
+
+def test_a_later_name_replaces_an_earlier_one(server: tuple[ModuleType, TestClient]) -> None:
+	module, client = server
+	module.add_packet(make_packet(dst_ip="203.0.113.1"))
+	module.add_names([("203.0.113.1", "a.example")])
+	module.add_names([("203.0.113.1", "b.example")])
+	assert get_state(client)["names"] == {"203.0.113.1": "b.example"}
+
+
+def test_oldest_name_is_dropped_past_the_limit(server: tuple[ModuleType, TestClient], monkeypatch: pytest.MonkeyPatch) -> None:
+	module, client = server
+	monkeypatch.setattr(module, "NAMES_KEPT", 1)
+	module.add_packet(make_packet(src_ip="203.0.113.1", dst_ip="203.0.113.2"))
+	module.add_names([("203.0.113.1", "a.example"), ("203.0.113.2", "b.example")])
+	assert get_state(client)["names"] == {"203.0.113.2": "b.example"}
