@@ -38,6 +38,9 @@ dev = [
     "pybind11-stubgen>=3.0.0",
     "pytest>=9.2.0",
 ]
+lab = [
+    "scapy>=2.8.0",
+]
 
 [tool.uv]
 cache-keys = [{ file = "sensor/**/*.cxx" }, { file = "sensor/**/*.hxx"}, { file = "sensor/CMakeLists.txt"}]
