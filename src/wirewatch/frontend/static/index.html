@@ -167,6 +167,11 @@
 		<section class="panel span-12 packets-panel" aria-labelledby="packet-list-heading">
 			<header class="panel-head">
 				<h2 id="packet-list-heading">Packets</h2>
+				<input id="packet-filter" class="filter mono" type="search" spellcheck="false" autocomplete="off"
+					placeholder="Filter: dns, tcp, 443, syn, !udp, an address or name"
+					aria-label="Filter packets"
+					title="Every word must match. tcp, udp, icmp: the protocol. dns, http, https, ssh, ...: that service's port. syn, ack, fin, rst: a TCP flag. A number: a port. Anything else: part of an address or name. Start a word with ! to leave those packets out.">
+				<span id="packet-filter-count" class="count mono" hidden></span>
 				<span id="packet-list-held" class="held" hidden></span>
 				<span id="packet-list-sampled" class="now mono" hidden></span>
 			</header>
@@ -176,6 +181,7 @@
 					<tbody id="packet-list-rows"></tbody>
 				</table>
 			</div>
+			<p id="no-matches" class="empty" hidden>No packets in the list match the filter. New ones that match will appear here.</p>
 			<p id="no-packets" class="empty">No packets yet. They appear as soon as the sensor sees traffic.</p>
 		</section>
 	</main>
