@@ -11,7 +11,7 @@ These are settled for the current milestones. A PR that conflicts with one of th
 
 ## Sensor
 
-- **CLI:** `sensor --interface NAME` or `sensor --read FILE`, where `FILE` is a pcap or pcapng file, with optional `--sample N` and `--stats-interval SECONDS`, and `--realtime` with `--read` to replay at the pace the file was captured. It runs until stopped: at the end of the file on `--read`, or when stdin closes or Ctrl+C is pressed on a live capture or a `--realtime` replay. There are no max packets or timeout arguments.
+- **CLI:** `sensor --interface NAME` or `sensor --read FILE`, where `FILE` is a pcap or pcapng file, with optional `--sample N` and `--stats-interval SECONDS`, and `--realtime` with `--read` to replay at the pace the file was captured. `--filter EXPR` applies a BPF capture filter to either source, and `--write FILE` also saves every packet that passes the filter to `FILE`, a classic pcap named `.pcap`, which `--read` can replay. It runs until stopped: at the end of the file on `--read`, or when stdin closes or Ctrl+C is pressed on a live capture or a `--realtime` replay. There are no max packets or timeout arguments.
 - **Sampling:** the sensor emits 1 in N packets with `--sample N` (default 1, every packet) and counts the skipped ones in `stats.sampled_out`. Flows, stats, DNS and ARP always see every packet. The app passes `--sample` through from its own flag of the same name.
 - **Pcap replay:** the sensor reads pcap files. The lab generator writes pcaps into `testdata/` and the app replays them with `--read`, adding `--realtime` to show them at captured speed. This is also the fallback if live capture fails during the demo.
 
