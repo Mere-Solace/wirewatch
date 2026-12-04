@@ -15,6 +15,7 @@ target_sources(capture
 		live_capture.cxx
 		record_emitter.cxx
 		record_writer.cxx
+		replay_clock.cxx
 
 	PUBLIC
 		FILE_SET HEADERS
@@ -24,5 +25,6 @@ target_sources(capture
 			live_capture.hxx
 			record_emitter.hxx
 			record_writer.hxx
+			replay_clock.hxx
 			source.hxx
 )

@@ -97,16 +97,22 @@ int main(int argc, char *argv[]) {
 	// Live: the capture callback must never wait on the backend, so records are dropped and counted instead.
 	// File: nothing is lost by waiting, so replay slows to the backend's pace and stays complete.
 	wirewatch::RecordWriter writer{std::cout, live != nullptr ? wirewatch::WhenFull::Drop : wirewatch::WhenFull::Wait};
+	// Ticks close stats intervals and idle flows during gaps between packets, which only live and paced replay have.
+	const bool ticks = live != nullptr || options.realtime;
 	wirewatch::RecordEmitter emitter{writer, options.statsIntervalSeconds,
-		live != nullptr ? wirewatch::StatsClock::Ticks : wirewatch::StatsClock::PacketTime, options.sampleEvery};
+		ticks ? wirewatch::StatsClock::Ticks : wirewatch::StatsClock::PacketTime, options.sampleEvery};
 	const wirewatch::PacketHandler onPacket = [&emitter](pcpp::RawPacket &raw) { emitter.onPacket(raw); };
+	const wirewatch::TickHandler onTick
+		= [&emitter](const double nowTs, const wirewatch::DropCounters &drops) { emitter.onTick(nowTs, drops); };
 
 	std::optional<wirewatch::CaptureError> error;
 	if (live != nullptr) {
 		wirewatch::stopOnStdinClose();
-		const wirewatch::TickHandler onTick
-			= [&emitter](const double nowTs, const wirewatch::DropCounters &drops) { emitter.onTick(nowTs, drops); };
 		error = wirewatch::captureLive(live->interfaceName, onPacket, onTick, stop);
+	} else if (options.realtime) {
+		wirewatch::stopOnStdinClose();
+		error = wirewatch::replayPcapRealtime(
+			std::get<wirewatch::ReplaySource>(options.source).path, onPacket, onTick, stop);
 	} else {
 		error = wirewatch::replayPcap(std::get<wirewatch::ReplaySource>(options.source).path, onPacket, stop);
 	}
