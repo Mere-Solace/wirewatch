@@ -13,7 +13,8 @@ All usable testdata
 Demo pcaps for the threat detectors
 
 Replay one with `uv run scripts/dev.py --read testdata/pcap/<file>`. Each is made by the script of the same name in
-`src/wirewatch/lab/`, and all addresses are reserved example addresses.
+`src/wirewatch/lab/`. Names and IP addresses are reserved example ones, apart from one public address for the outside server. Devices ARP and look names up first, from
+MAC addresses with real makers' prefixes, so the dashboard shows makers and names (see `src/wirewatch/lab/frames.py`).
 
 - `pcap/syn_flood.pcap`: one device floods port 80 on a server, then 300 faked addresses flood port 443. Gives two
   `syn_flood` alerts, HIGH; 20 normal connections in the same file give none.

@@ -4,7 +4,9 @@ Real hundreds of megabytes would make a huge file, so each data packet stores on
 length of FRAME_BYTES, as large-send offload produces in a capture on the sending computer. The sensor counts the wire
 length, so a 600 MB transfer fits in about 750 KB of pcap.
 
-Three transfers of the same size, at the same rate, one after another:
+Every local device ARPs first, so the dashboard shows its maker, and each device looks up OUTSIDE_NAME before it
+connects to OUTSIDE, so the dashboard names it (see frames.py). Three transfers of the same size, at the same rate, one
+after another:
 - 192.0.2.21 downloads from OUTSIDE: no alert.
 - 192.0.2.22 copies to 192.0.2.30 on the LAN: no alert.
 - 192.0.2.20 uploads to OUTSIDE: one large_transfer alert.
@@ -18,29 +20,19 @@ import argparse
 import math
 from pathlib import Path
 
-from scapy.layers.inet import IP, TCP
-from scapy.layers.l2 import Ether
 from scapy.packet import Packet
 from scapy.utils import wrpcap
 
+from wirewatch.lab.frames import DNS_LOOKUP_SECONDS, Lan
+
 OUTSIDE = "142.250.80.46"
+OUTSIDE_NAME = "backup.example.com"
 FRAME_BYTES = 64_000  # wire length of one data packet: a large-send offload frame
 RATE_BYTES_PER_SECOND = 2_500_000  # 20 Mbps: 600 MB takes 4 minutes, well inside the detector's 10 minute window
 ACK_EVERY = 8  # the receiver sends one ACK per this many data packets
 START_TS = 1800000000.0
 GAP_SECONDS = 60.0  # quiet time between transfers
-
-
-def tcp_frame(ts: float, src: str, dst: str, sport: int, dport: int, flags: str, wire_bytes: int | None = None) -> Packet:
-	"""One Ethernet TCP frame with headers only and capture time ts. wire_bytes, when given, is the length the frame
-	had on the wire; the pcap stores only the headers."""
-	packet = Ether(src="02:00:00:00:00:01", dst="02:00:00:00:00:02") / IP(src=src, dst=dst) / TCP(
-		sport=sport, dport=dport, flags=flags
-	)
-	packet.time = ts
-	if wire_bytes is not None:
-		packet.wirelen = wire_bytes
-	return packet
+LAN = Lan({"192.0.2.20": "Dell", "192.0.2.21": "Apple", "192.0.2.22": "Intel", "192.0.2.30": "HP"})
 
 
 def transfer(ts: float, sender: str, receiver: str, total_bytes: int, sender_starts: bool) -> list[Packet]:
@@ -52,9 +44,10 @@ def transfer(ts: float, sender: str, receiver: str, total_bytes: int, sender_sta
 	def frame(at: float, src: str, flags: str, wire_bytes: int | None = None) -> Packet:
 		dst = server if src == client else client
 		sport, dport = (client_port, server_port) if src == client else (server_port, client_port)
-		return tcp_frame(at, src, dst, sport, dport, flags, wire_bytes)
+		return LAN.tcp(at, src, dst, sport, dport, flags, wire_bytes)
 
-	packets = [frame(ts, client, "S"), frame(ts + 0.02, server, "SA"), frame(ts + 0.04, client, "A")]
+	packets = LAN.dns_lookup(ts - DNS_LOOKUP_SECONDS, client, OUTSIDE_NAME, OUTSIDE) if server == OUTSIDE else []
+	packets += [frame(ts, client, "S"), frame(ts + 0.02, server, "SA"), frame(ts + 0.04, client, "A")]
 	data_packets = math.ceil(total_bytes / FRAME_BYTES)
 	gap = FRAME_BYTES / RATE_BYTES_PER_SECOND
 	for i in range(data_packets):
@@ -77,7 +70,8 @@ def main() -> None:
 	out = Path(args.out)
 
 	duration = total_bytes / RATE_BYTES_PER_SECOND
-	packets = transfer(START_TS, OUTSIDE, "192.0.2.21", total_bytes, sender_starts=False)
+	packets = LAN.arp_all(START_TS - 1)
+	packets += transfer(START_TS, OUTSIDE, "192.0.2.21", total_bytes, sender_starts=False)
 	packets += transfer(START_TS + duration + GAP_SECONDS, "192.0.2.22", "192.0.2.30", total_bytes, sender_starts=True)
 	packets += transfer(START_TS + 2 * (duration + GAP_SECONDS), "192.0.2.20", OUTSIDE, total_bytes, sender_starts=True)
 	wrpcap(str(out), packets)
