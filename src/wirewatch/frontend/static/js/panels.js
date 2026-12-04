@@ -1,6 +1,6 @@
-// Health panel. It stays on its empty state until the health module produces records.
+// Health bar, under the live charts. It stays on its empty state until the health module produces records.
 
-import { $, cell, count, dateTime } from "./format.js";
+import { $, count, dateTime } from "./format.js";
 
 // Starting guess for coloring the score; the health module owns what the score means
 const SCORE_OK_MIN = 80;
@@ -25,14 +25,22 @@ export function drawHealth(health) {
 	$("health-dns-failures").textContent = count(health.dns_failures);
 
 	$("health-segments").replaceChildren(...health.segments.map((segment) => {
-		const row = document.createElement("tr");
-		row.append(
-			cell(SEGMENT_LABELS[segment.name] ?? segment.name),
-			cell(STATUS_LABELS[segment.status] ?? segment.status, `status-${segment.status}`),
-			cell(segment.rtt_ms === null ? "-" : `${segment.rtt_ms.toFixed(1)} ms`, "mono num"),
-			cell(segment.loss_pct === null ? "-" : `${segment.loss_pct.toFixed(1)} %`, "mono num"),
-		);
-		return row;
+		const item = document.createElement("li");
+		item.className = `segment status-${segment.status}`;
+		const name = document.createElement("span");
+		name.className = "segment-name";
+		name.textContent = SEGMENT_LABELS[segment.name] ?? segment.name;
+		const status = document.createElement("span");
+		status.className = "segment-status";
+		status.textContent = STATUS_LABELS[segment.status] ?? segment.status;
+		const figures = document.createElement("span");
+		figures.className = "segment-figures mono";
+		figures.textContent = [
+			segment.rtt_ms === null ? null : `${segment.rtt_ms.toFixed(1)} ms`,
+			segment.loss_pct === null ? null : `${segment.loss_pct.toFixed(1)} % loss`,
+		].filter((figure) => figure !== null).join(" · ");
+		item.append(name, status, figures);
+		return item;
 	}));
-	$("health-segments").closest("table").hidden = health.segments.length === 0;
+	$("health-segments").hidden = health.segments.length === 0;
 }

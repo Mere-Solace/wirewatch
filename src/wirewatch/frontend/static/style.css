@@ -141,7 +141,7 @@ dd { margin: 0; }
 .map-panel { display: flex; flex-direction: column; }
 .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .detail-panel { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-.alerts-panel { flex: 0 1 auto; max-height: 34%; display: flex; flex-direction: column; min-height: 0; }
+.alerts-panel { flex: 0 1 auto; max-height: 45%; display: flex; flex-direction: column; min-height: 0; }
 .alerts-panel .table-scroll { max-height: none; flex: 1 1 auto; }
 .count { font-size: 14px; }
 .legend { display: flex; align-items: center; gap: 8px; margin-left: auto; color: var(--muted); font-size: 12px; }
@@ -266,12 +266,20 @@ h4 { margin: 14px 0 4px; color: var(--muted); font-size: 12px; font-weight: 500;
 .kv { border: 1px solid var(--line); }
 .kv td:first-child { width: 40%; color: var(--muted); }
 
-/* ---- health ---- */
-.health-summary { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+/* ---- health: one bar across the page, under the charts ---- */
+.health-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 10px 12px; }
 .score { min-width: 2.2em; font-size: 40px; font-weight: 500; line-height: 1; }
-#health-cause { margin: 0; }
-.metrics { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0 0 12px; }
-.segments { border: 1px solid var(--line); }
+#health-cause { flex: 1 1 260px; margin: 0; font-size: 16px; }
+.metrics { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0; }
+.segments { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.segment {
+	display: flex; align-items: baseline; gap: 6px; padding: 4px 10px;
+	border: 1px solid var(--line); border-left: 4px solid currentColor;
+}
+.segment-name { color: var(--fg); font-weight: 500; }
+.segment-status { font-weight: 600; }
+.segment-figures { color: var(--muted); font-size: 13px; }
+.segment-figures:empty { display: none; }
 .status-ok { color: var(--ok); }
 .status-degraded { color: var(--warn); }
 .status-bad { color: var(--bad); font-weight: 600; }
