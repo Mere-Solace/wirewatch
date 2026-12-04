@@ -15,6 +15,8 @@ Demo pcaps for the threat detectors
 Replay one with `uv run scripts/dev.py --read testdata/pcap/<file>`. Each is made by the script of the same name in
 `src/wirewatch/lab/`, and all addresses are reserved example addresses.
 
+- `pcap/syn_flood.pcap`: one device floods port 80 on a server, then 300 faked addresses flood port 443. Gives two
+  `syn_flood` alerts, HIGH; 20 normal connections in the same file give none.
 - `pcap/stealth_scan.pcap`: NULL, FIN and Xmas scans. Gives three `stealth_scan` alerts, HIGH.
 - `pcap/host_sweep.pcap`: one device tries port 22 on 40 devices. Gives one `host_sweep` alert, MEDIUM; normal browsing
   in the same file gives none.
