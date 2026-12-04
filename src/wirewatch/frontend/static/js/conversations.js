@@ -190,7 +190,8 @@ function drawMap(now) {
 		tile.append(name, sub, who);
 		return tile;
 	}));
-	if (focusedKey !== undefined) map.querySelector(`[data-key="${CSS.escape(focusedKey)}"]`)?.focus();
+	// keeps keyboard focus on the same conversation; preventScroll, or every poll would scroll the page back to the map
+	if (focusedKey !== undefined) map.querySelector(`[data-key="${CSS.escape(focusedKey)}"]`)?.focus({ preventScroll: true });
 }
 
 function drawTable(now) {
