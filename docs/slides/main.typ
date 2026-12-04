@@ -241,11 +241,13 @@
     columns: (1fr, 1fr),
     column-gutter: 1cm,
     [
-      - Newest-first packet list, readable columns
+      - Newest first, with DNS names instead of IPs
+      - Filter like Wireshark: `dns`, `443`, `syn`, `!udp`
       - `--sample N` shows 1 in N packets; flows, DNS, ARP and stats still see every packet
     ],
     [
-      - Replay any pcap with `--read`, same dashboard
+      - Save a capture with `--write`, replay it with `--read`
+      - Capture only what you need: `--filter 'tcp port 443'`
       - Runs on Windows, macOS and Linux with one command
     ],
   )
