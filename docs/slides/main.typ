@@ -331,8 +331,13 @@
   column-gutter: 0.9cm,
   align: horizon,
   [
-    #shot("img/dashboard-detail.png")
-    #note[Replay of 105 s of real browsing. The port scan and ARP spoof are sample traffic.]
+    #link(
+      "https://cdn.jsdelivr.net/gh/Mere-Solace/wirewatch@slides-2026-12-04-v2/docs/slides/wirewatch-demo.mp4",
+      shot("img/dashboard-detail.png"),
+    )
+    // context: touying cannot rebuild a bare pdf.attach
+    #context pdf.attach("wirewatch-demo.mp4", mime-type: "video/mp4", description: "Wirewatch demo video")
+    #note[▶ Click the picture to play the demo video (also attached to this PDF). Replay of a 38 s capture; the port scan and ARP spoof are sample traffic.]
   ],
   [
     + Start Wirewatch
@@ -347,19 +352,19 @@
 #[
   #set text(size: 13.5pt)
   #data-table(
-    (auto, auto, auto, auto, 1fr),
-    ([Member], [Team], [Commits], [PRs merged], [Contributed]),
-    [Brendan Moore], [Capture & Metrics], [102], [40], [Sensor, record format, dashboard, health score, categories],
-    [Connor Jusino], [Capture & Metrics], [3], [1], [First version of the health score],
-    [Kai Glaza], [Threat Detection], [15], [5], [4 detectors, first dashboard server, project management],
-    [Evan McIntyre], [Threat Detection], [3], [1], [Test traffic generator],
-    [Maitri Patel], [Threat Detection], [22], [1], [6 detectors, lab generators, demo pcaps, first port scan rule],
-    [Joshua Young], [Data & Dashboard], [9], [3], [Conversation tracker, live packet list],
-    [Juan D. Ferreira], [Data & Dashboard], [-], [-], [Design deck, app mockups, MVP requirements],
+    (auto, auto, 1fr),
+    ([Member], [Team], [Contributed]),
+    [Brendan Moore], [Capture & Metrics], [Sensor, record format, dashboard, health score, categories],
+    [Connor Jusino], [Capture & Metrics], [First version of the health score],
+    [Kai Glaza], [Threat Detection], [4 detectors, first dashboard server, project management],
+    [Evan McIntyre], [Threat Detection], [Test traffic generator],
+    [Maitri Patel], [Threat Detection], [6 detectors, lab generators, demo pcaps, first port scan rule],
+    [Joshua Young], [Data & Dashboard], [Conversation tracker, live packet list],
+    [Juan D. Ferreira], [Data & Dashboard], [Design deck, app mockups, MVP requirements],
   )
 ]
 #v(0.2cm)
-#note[Commits on all GitHub branches (merges and the honors branch left out) and merged PRs, as of December 4. Research, testing, design and slides count too. We used AI coding assistants for parts of the code, docs and slides.]
+#note[We used AI coding assistants for parts of the code, docs and slides.]
 
 
 // =====================================================================
