@@ -44,8 +44,8 @@ def test_dns_answer_names_the_remote_end() -> None:
 			"proto": "tcp",
 			"bytes": flow["orig_bytes"] + flow["resp_bytes"],
 			"packets": flow["orig_packets"] + flow["resp_packets"],
-			"category": "unknown",
-			"reason": "Not classified yet.",
+			"category": "web",
+			"reason": "HTTPS to www.google.com, 49 KB over 2 seconds.",
 			"flow_ids": [flow["flow_id"]],
 			"ports": [443],
 		}
