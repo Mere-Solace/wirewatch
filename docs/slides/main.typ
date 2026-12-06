@@ -57,6 +57,7 @@
 #let card(title: none, height: auto, body) = block(
   width: 100%, height: height, inset: 14pt, radius: 6pt, fill: surface, stroke: (left: 3pt + sky),
 )[
+  #set align(top + left)
   #if title != none { block(below: 0.6em, text(weight: "bold", fill: sky, title)) }
   #body
 ]
@@ -91,12 +92,16 @@
   fill: fill, stroke: 1pt + stroke, corner-radius: 7pt, inset: 11pt, width: width, name: name,
 )
 #let flow-arrow = (stroke: 1.6pt + sky, marks: "-|>")
+#let wire(from, to, body, side: left, marks: "-|>") = edge(
+  from, to, text(size: 11pt, fill: orange, body), label-side: side, label-sep: 6pt, label-fill: none,
+  stroke: flow-arrow.stroke, marks: marks,
+)
 #let label(pos, body, fill: sky, name: none) = node(pos, text(size: 11pt, weight: "bold", fill: fill, body), stroke: none, name: name)
 #let group(nodes, paint) = node(enclose: nodes, stroke: (paint: paint, thickness: 1.2pt, dash: "dashed"), corner-radius: 10pt, inset: 12pt)
 
 
 // =====================================================================
-// 1-4. title, audience, pain, fix
+// 1-3. title, pain, fix
 // =====================================================================
 
 #title-slide(extra: {
@@ -110,23 +115,6 @@
       .map(n => text(fill: fg, n)),
   )
 })
-
-== Who it's for
-
-#grid(
-  columns: (1fr, 1fr),
-  column-gutter: 1cm,
-  card(title: [Target market], height: 6.6cm)[
-    - Students, home users and small offices
-    - Anyone who has asked "is it me or the internet?"
-    - People Wireshark is too much for
-  ],
-  card(title: [Value proposition], height: 6.6cm)[
-    - Watches traffic *passively*, on your own machine
-    - Explains what it sees in *plain language*
-    - Points at *where* the problem is: this PC, the internet or DNS
-  ],
-)
 
 == The pain
 
@@ -173,7 +161,83 @@
 
 
 // =====================================================================
-// 5-8. key features
+// 4-6. target market
+// =====================================================================
+
+= Target market
+
+== Who it's for
+
+#[
+  #set text(size: 14.5pt)
+  #grid(
+    columns: (1fr, 1fr, 1fr),
+    column-gutter: 0.6cm,
+    card(title: [Networking students], height: 9.4cm)[
+      *Our first market*
+      - Learning TCP, DNS and ARP from slides and textbooks
+      - Wireshark is the lab tool, and it is a wall of packets
+      - Wirewatch shows the same traffic as conversations and alerts, with the packets one click away
+      - Replay a port scan or ARP spoof safely
+    ],
+    card(title: [Gamers and streamers], height: 9.4cm)[
+      *"Why did I just lag?"*
+      - Care about latency and loss, not packets
+      - Want to know if it is their PC, their home network, or the internet
+      - The map shows what else is eating bandwidth: an update, a stream, a call
+      - The health score names the cause: slow handshakes, resends, failing DNS
+    ],
+    card(title: [Curious home users], height: 9.4cm)[
+      *Slightly technical, never used Wireshark*
+      - Run the home Wi-Fi for the family
+      - "What is on my network, and is any of it odd?"
+      - Every device named by its maker
+      - Alerts for new devices, beaconing and large uploads, in plain language
+    ],
+  )
+]
+
+== Why they'd pick it
+
+#grid(
+  columns: (1.5fr, 1fr),
+  column-gutter: 0.8cm,
+  align: horizon,
+  [
+    #set text(size: 13.5pt)
+    #let y = text(fill: sky, weight: "bold")[yes]
+    #let n = text(fill: muted)[no]
+    #let p = text(fill: orange)[partly]
+    #data-table(
+      (auto, auto, auto, auto, auto),
+      ([], [Wireshark], [Speed \ test], [Router \ page], [Wirewatch]),
+      [Says what is wrong], n, p, n, y,
+      [Plain language], n, y, p, y,
+      [Watches all the time], y, n, p, y,
+      [Shows every device and app], p, n, p, y,
+      [Packet detail when you want it], y, n, n, y,
+      [Free, local, no account], y, y, y, y,
+    )
+  ],
+  [
+    #set text(size: 16pt)
+    #card(title: [Value proposition])[
+      - Watches traffic *passively*, on your own machine
+      - Explains what it sees in *plain language*
+      - Points at *where* the problem is: this PC, the internet or DNS
+    ]
+    #v(0.3cm)
+    #card(title: [How we reach them])[
+      - Networking courses and labs, starting at KSU
+      - Gaming and home-network communities: Discord, #box[r/HomeNetworking]
+      - Open source on GitHub
+    ]
+  ],
+)
+
+
+// =====================================================================
+// 7-10. key features
 // =====================================================================
 
 = Key features
@@ -188,7 +252,7 @@
     #set text(size: 17pt)
     - One 0–100 score and a sentence saying why
     - A status for each segment: this PC, internet, DNS
-    - Passive inputs over a 30 s window: capture drops, TCP handshake RTT, retransmissions, DNS failures
+    - Passive inputs over a 30 s window, weighted: retransmissions 35, handshake RTT 25, DNS failures 20, capture drops 20
     - A full-width bar above the map; hover a segment for what it means
     #why[users want a verdict first, details second]
   ],
@@ -239,7 +303,7 @@
   shot("img/alerts.png"),
 )
 #v(0.2cm)
-#card[Every alert says *what* happened, *why* it matters, and what to do *next*]
+#card[Every alert says *what* happened and *why* it matters.]
 
 == Live packets
 
@@ -305,21 +369,27 @@
 == Current status
 
 #[
-  #set text(size: 17pt)
+  #set text(size: 14.5pt)
   #grid(
-    columns: (1fr, 1fr),
-    column-gutter: 1cm,
-    card(title: [Working], height: 7cm)[
-      - Live capture and pcap replay
-      - Flow, DNS, ARP and stats records
-      - Health score, 10 detectors, a demo pcap for each new one
-      - Conversation categories and device makers
-      - Dashboard: health, map, alerts, packets, charts
+    columns: (1fr, 1fr, 1fr),
+    column-gutter: 0.6cm,
+    card(title: [Working], height: 9.6cm)[
+      - Live capture and pcap replay, with `--filter` and `--write`
+      - Flow, DNS, ARP, stats and sampled packet records
+      - Health score and 10 detectors, each with a demo pcap
+      - Dashboard: health bar, conversation map with categories and makers, alerts, colored packet list, charts
+      - Demo script replays each threat and checks its alert
     ],
-    card(title: [In progress], height: 7cm)[
-      - Port scan detection from flow records (issue 39)
-      - Lab traffic generator in Docker (issue 28)
+    card(title: [In progress], height: 9.6cm)[
+      - Port scan detector on flow records (issues 27, 39)
+      - Synthetic traffic generator for the lab (issue 28)
       - Tuning detector thresholds on real traffic
+    ],
+    card(title: [Planned: LLM assistant], height: 9.6cm)[
+      - *Overview:* a few sentences on the last few minutes, written from the health score, alerts and conversations
+      - *Next steps:* for each alert, what to check or fix on this network
+      - Reads records, never raw packets
+      - Local model by default, so traffic still stays on the machine
     ],
   )
 ]
@@ -327,12 +397,12 @@
 == Demo
 
 #grid(
-  columns: (1.75fr, 1fr),
+  columns: (1.5fr, 1fr),
   column-gutter: 0.9cm,
   align: horizon,
   [
-    #shot("img/dashboard-detail.png")
-    #note[Replay of 105 s of real browsing. The port scan and ARP spoof are sample traffic.]
+    #shot("img/demo.png")
+    #note[Replay of lab traffic: a home network browsing, streaming and on a call, then DNS failures, a port scan and an ARP spoof. The animated version is `img/demo.gif`.]
   ],
   [
     + Start Wirewatch
@@ -345,21 +415,21 @@
 == Team contributions
 
 #[
-  #set text(size: 13.5pt)
+  #set text(size: 15pt)
   #data-table(
-    (auto, auto, auto, auto, 1fr),
-    ([Member], [Team], [Commits], [PRs merged], [Contributed]),
-    [Brendan Moore], [Capture & Metrics], [102], [40], [Sensor, record format, dashboard, health score, categories],
-    [Connor Jusino], [Capture & Metrics], [3], [1], [First version of the health score],
-    [Kai Glaza], [Threat Detection], [15], [5], [4 detectors, first dashboard server, project management],
-    [Evan McIntyre], [Threat Detection], [3], [1], [Test traffic generator],
-    [Maitri Patel], [Threat Detection], [22], [1], [6 detectors, lab generators, demo pcaps, first port scan rule],
-    [Joshua Young], [Data & Dashboard], [9], [3], [Conversation tracker, live packet list],
-    [Juan D. Ferreira], [Data & Dashboard], [-], [-], [Design deck, app mockups, MVP requirements],
+    (auto, auto, 1fr),
+    ([Member], [Team], [Contributed]),
+    [Brendan Moore], [Capture & Metrics], [Sensor, record format, dashboard, health score, categories],
+    [Connor Jusino], [Capture & Metrics], [First version of the health score],
+    [Kai Glaza], [Threat Detection], [4 detectors, first dashboard server, project management],
+    [Evan McIntyre], [Threat Detection], [Test traffic generator],
+    [Maitri Patel], [Threat Detection], [6 detectors, lab generators, demo pcaps, first port scan rule],
+    [Joshua Young], [Data & Dashboard], [Conversation tracker, live packet list],
+    [Juan D. Ferreira], [Data & Dashboard], [Design deck, app mockups, MVP requirements],
   )
 ]
 #v(0.2cm)
-#note[Commits on all GitHub branches (merges and the honors branch left out) and merged PRs, as of December 4. Research, testing, design and slides count too. We used AI coding assistants for parts of the code, docs and slides.]
+#note[Research, testing, design and slides count too.]
 
 
 // =====================================================================
@@ -371,13 +441,14 @@
 #grid(
   columns: (1fr, 1fr),
   column-gutter: 1cm,
-  card(title: [Today], height: 6cm)[
+  card(title: [Today], height: 8.4cm)[
     - Free and open source
     - Runs locally: no account, no cloud, no data leaves the machine
   ],
-  card(title: [If it had to pay for itself], height: 6cm)[
-    - Free for home use
-    - Paid support and fleet setup for small offices and schools
+  card(title: [If it had to pay for itself], height: 8.4cm)[
+    - Free for students, gamers and home use
+    - Paid lab packs for courses: scenario pcaps, guided exercises, instructor view
+    - Paid support and setup for small offices
   ],
 )
 
@@ -389,25 +460,23 @@
     columns: (1fr, 1fr, 1fr),
     column-gutter: 0.6cm,
     card(title: [Technical], height: 6.2cm)[
+      - LLM overview and "next steps" recommendations
       - Wi-Fi link readings in the health score
-      - Port scan detection from flow records
       - IPv6 for new device, beaconing, large transfer
     ],
     card(title: [Validation], height: 6.2cm)[
       - Lab traffic generator in Docker
-      - Replay the demo pcaps in CI
+      - Replay the demo pcaps in CI pipeline
       - Compare scores against real outages
     ],
     card(title: [Market], height: 6.2cm)[
       - Start with students in networking courses
-      - Then small offices and schools
+      - Then gamers and home users, through their communities
+      - Then small offices
     ],
   )
 ]
-#v(0.2cm)
-#block(width: 100%, inset: 14pt, radius: 6pt, fill: sky-dim.darken(25%), stroke: 1pt + sky)[
-  *Our ask:* let one KSU networking class run Wirewatch for a week and tell us which explanations don't make sense.
-]
+
 
 
 // =====================================================================
@@ -418,46 +487,71 @@
 
 == The whole system
 
-#v(0.3cm)
+#v(0.1cm)
 #align(center, diagram(
-  spacing: (1.5cm, 0.25cm),
-  group((<l-sensor>, <sensor>), orange),
+  spacing: (2.9cm, 0.9cm),
+  group((<l-sensor>, <sensor>, <nic>), orange),
   group((<l-python>, <backend>, <server>), sky),
   group((<l-browser>, <dashboard>), muted),
   label((0, 0), [Sensor process], fill: orange, name: <l-sensor>),
   label((2, 0), [Python process], name: <l-python>),
   label((4, 0), [Browser], fill: muted, name: <l-browser>),
-  step((0, 1), [Sensor], detail: [C++20, captures \ packets], width: 3.6cm, name: <sensor>),
-  step((1, 1), [Backend], detail: [reads and \ checks records], width: 3.6cm, name: <backend>),
-  step((2, 1), [Analysis], detail: [detectors, \ health], width: 3.6cm),
-  step((3, 1), [Server], detail: [FastAPI \ + uvicorn], width: 3.6cm, name: <server>),
-  step((4, 1), [Dashboard], detail: [JS, polls \ every second], width: 3.6cm, name: <dashboard>),
-  edge((0, 1), (1, 1), ..flow-arrow),
-  edge((1, 1), (2, 1), ..flow-arrow),
-  edge((2, 1), (3, 1), ..flow-arrow),
-  edge((3, 1), (4, 1), ..flow-arrow),
+  step((0, 1), [Sensor], detail: [C++20, PcapPlusPlus], width: 2.8cm, name: <sensor>),
+  step((1, 1), [Backend], detail: [subprocess, \ Pydantic], width: 2.8cm, name: <backend>),
+  step((2, 1), [Analysis], detail: [health, detectors, \ conversations], width: 3.1cm),
+  step((3, 1), [Server], detail: [FastAPI \ + uvicorn], width: 2.8cm, name: <server>),
+  step((4, 1), [Dashboard], detail: [JS modules, \ uPlot], width: 2.8cm, name: <dashboard>),
+  step((0, 2), [NIC or .pcap], detail: [libpcap / Npcap], width: 2.8cm, fill: surface, stroke: raised, name: <nic>),
+  wire((0, 2), (0, 1), [packets], side: right),
+  wire((0, 1), (1, 1), [NDJSON \ on stdout]),
+  wire((1, 1), (2, 1), [typed \ records]),
+  wire((2, 1), (3, 1), [shared \ state]),
+  wire((3, 1), (4, 1), [JSON \ every 1 s]),
 ))
-#v(0.6cm)
-- Only the sensor needs capture privileges; it is a separate executable, not a library call
-- Every boundary passes the same typed records, defined once
+#v(0.3cm)
+#[
+  #set text(size: 16pt)
+  - Only the sensor needs capture privileges: setcap on Linux, ChmodBPF on macOS, Npcap on Windows
+  - Every boundary passes the same typed records, defined once in `schemas/`
+]
+
+== The stack
+
+#[
+  #set text(size: 12.5pt)
+  #data-table(
+    (auto, 1.3fr, 1fr),
+    ([Layer], [Tools], [Why]),
+    [Sensor], [C++20, PcapPlusPlus over libpcap / Npcap, nlohmann/json, fmt], [per-packet speed; one capture API on three OSes],
+    [Build], [CMake + vcpkg, scikit-build-core + pybind11, uv], [`uv run scripts/dev.py` builds and runs everything],
+    [Backend, analysis], [Python 3.14, Pydantic, TypedDicts], [every line checked; detectors are pure functions],
+    [Server], [FastAPI + uvicorn, bound to 127.0.0.1], [one JSON endpoint; traffic never leaves the machine],
+    [Dashboard], [HTML, CSS, JS modules, uPlot, our own squarified treemap], [no build step, no framework],
+    [Tests], [pytest, doctest, basedpyright, pcap fixtures], [287 Python and 133 C++ test cases],
+    [Lab], [scapy], [synthetic attack pcaps for each detector],
+    [Docs, CI], [GitHub Actions, Typst], [this deck is built from the repo],
+  )
+]
 
 == The sensor (C++20)
 
 #align(center, diagram(
-  spacing: (1.3cm, 0.3cm),
-  step((0, 1.5), [Input], detail: [live capture or \ pcap replay], width: 4cm),
-  step((1, 1.5), [Decode], detail: [PcapPlusPlus], width: 4cm),
-  step((2, 0), [Flow table], width: 4.4cm),
-  step((2, 1), [DNS tracker], width: 4.4cm),
-  step((2, 2), [ARP decode], width: 4.4cm),
-  step((2, 3), [Stats, sampler], width: 4.4cm),
-  node(enclose: ((2, 0), (2, 3)), stroke: none, name: <stack>),
-  step((3, 1.5), [Output], detail: [records to stdout], width: 4cm),
+  spacing: (1.75cm, 0.35cm),
+  step((0, 1.5), [Input], detail: [live interface \ or pcap replay], width: 3.6cm),
+  step((1, 1.5), [Decode], detail: [PcapPlusPlus: \ Ethernet, IP, TCP, UDP], width: 4cm),
+  step((3, 0), [Flow table], detail: [RTT, resends, resets], width: 4.6cm),
+  step((3, 1), [DNS tracker], detail: [query matched to answer], width: 4.6cm),
+  step((3, 2), [ARP decode], detail: [who has, is at], width: 4.6cm),
+  step((3, 3), [Stats, sampler], detail: [per second, 1 in N], width: 4.6cm),
+  step((5, 1.5), [Output], detail: [nlohmann/json, \ one line each], width: 3.6cm),
   edge((0, 1.5), (1, 1.5), ..flow-arrow),
-  edge((1, 1.5), <stack>, ..flow-arrow),
-  edge(<stack>, (3, 1.5), ..flow-arrow),
+  ..range(4).map(i => edge((1, 1.5), (2, 1.5), (2, i), (3, i), ..flow-arrow)),
+  ..(([flow], 0), ([dns], 1), ([arp], 2), ([stats \ packet], 3)).map(((t, i)) => (
+    wire((3, i), (4, i), t, marks: "-"),
+    edge((4, i), (4, 1.5), (5, 1.5), ..flow-arrow),
+  )).flatten(),
 ))
-#v(0.4cm)
+#v(0.3cm)
 - Per-packet work stays here: Python never sees line rate
 - Flows carry handshake RTT, retransmissions and resets when they end
 
@@ -499,16 +593,16 @@
 == The server
 
 #align(center, diagram(
-  spacing: (1.3cm, 0.25cm),
+  spacing: (2.8cm, 0.25cm),
   group((<l-capture>, <records>), sky),
   group((<l-main>, <fastapi>), sky),
   label((0, 0), [Capture thread], name: <l-capture>),
   label((2, 0), [Main thread: uvicorn], name: <l-main>),
-  step((0, 1), [Sensor records], detail: [detectors, health, \ conversations], width: 5.6cm, name: <records>),
+  step((0, 1), [Sensor records], detail: [detectors, health, \ conversations], width: 4.4cm, name: <records>),
   step((1, 1), [Shared state], detail: [deques + lock], fill: rust.darken(35%), stroke: orange, width: 4cm),
-  step((2, 1), [FastAPI], detail: [`/api/state` sends \ JSON to the page], width: 5.6cm, name: <fastapi>),
-  edge((0, 1), (1, 1), ..flow-arrow),
-  edge((1, 1), (2, 1), ..flow-arrow),
+  step((2, 1), [FastAPI], detail: [`/api/state` sends \ JSON to the page], width: 4.4cm, name: <fastapi>),
+  wire((0, 1), (1, 1), [append]),
+  wire((1, 1), (2, 1), [snapshot]),
 ))
 #v(0.5cm)
 #[
@@ -522,19 +616,20 @@
 == The frontend
 
 #grid(
-  columns: (1fr, 1.45fr),
-  column-gutter: 0.9cm,
+  columns: (1fr, 1.15fr),
+  column-gutter: 0.8cm,
   align: horizon,
   [
-    #set text(size: 17pt)
+    #set text(size: 15pt)
     - Plain HTML, CSS and JS modules, no build step
-    - One poll feeds every panel: charts, conversations, alerts, packets
+    - One poll of `/api/state` feeds every panel: charts, health, map, details, alerts, packets
     - Rates are worked out in the page from running totals
+    - Devices named by their maker, from the MAC address prefix (IEEE OUI list)
+    - The table view lists every conversation, quiet ones too
     - The map holds still while the pointer is on it
   ],
-  shot("img/dashboard-top.png"),
+  shot("img/app.png"),
 )
-
 
 // =====================================================================
 // close
